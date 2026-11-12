@@ -1,0 +1,174 @@
+# Arquitetura e próximas etapas
+
+## Limites desta entrega
+
+Um único repositório contém React/TypeScript/Vite, um monólito Django modular com DRF e um PostgreSQL. O Compose é o ambiente de desenvolvimento. Não há microsserviços, fila, cache externo, framework de componentes, cliente HTTP adicional nem biblioteca de autenticação extra.
+
+Fluxo atual:
+
+```text
+Navegador → localhost:5173 (Vite)
+                     └─ /api/ → backend:8000 (Django/DRF) → db:5432 (PostgreSQL)
+```
+
+O navegador usa URL relativa. Os nomes `backend` e `db` são resolvidos pelos serviços na rede do Compose, não pelo navegador. O banco não é publicado no host. Hosts Django, origens CSRF e hosts Vite estão configurados explicitamente; o proxy mantém a comunicação HTTP na mesma origem para o navegador.
+
+## Módulos
+
+| Módulo | Responsabilidade | Implementado agora |
+| --- | --- | --- |
+| `accounts` | Identidade, usuários e autenticação web | Usuário existente, admin, endpoints de sessão, serializers e testes |
+| `exercises` | Catálogo de exercícios e equipamentos | Modelo, Admin, serializer e migração manuais; listagem filtrada, metadados e tela protegida |
+| `workouts` | Fichas planejadas; execução e histórico futuros | Workout existente completado, WorkoutExercise, API privada e editor de fichas |
+| `challenges` | Futuros grupos, participação e desafios | Somente o módulo registrado |
+
+`config` contém configurações, rotas e saúde; não é uma camada genérica de negócio. As regras futuras devem ficar próximas de seus modelos e endpoints, extraindo funções quando houver uma necessidade concreta. Relações com usuários usarão `settings.AUTH_USER_MODEL`.
+
+O usuário estende `AbstractUser`, remove `username` e usa `email` obrigatório e único como `USERNAME_FIELD`. O endereço inteiro é normalizado para minúsculas, uma decisão explícita deste produto. Há unicidade normal do campo e uma restrição de banco com `Lower(email)`, que também impede duplicatas de caixa diferente por caminhos que ignorem `save()`. O serializer reutiliza a normalização do manager; a restrição do banco protege cadastros concorrentes. O modelo, o manager e a migração inicial foram preservados. As senhas usam os mecanismos de hash e validação do Django; não se armazena senha em texto. A sessão do admin também funciona com e-mail.
+
+Views DRF exigem autenticação por padrão. Saúde, CSRF, cadastro e login são exceções públicas explícitas. A saúde aceita leitura e retorna apenas um estado, sem versão, credencial, endereço de banco ou mensagem interna de erro. Ela executa `SELECT 1`; não verifica se todas as migrações foram aplicadas e não aparece na tela do produto.
+
+## Autenticação por sessão implementada
+
+Não foram acrescentadas dependências, tabelas ou migrações. As sessões usam `django_session`, cuja migração já fazia parte da estrutura. Os endpoints estão em `accounts/views.py`, validações e campos permitidos em `accounts/serializers.py`, rotas em `accounts/urls.py` e testes reais de CSRF em `accounts/test_auth.py`.
+
+Uma requisição de login percorre estes passos:
+
+1. O React busca `GET /api/auth/csrf/`, usando a origem atual e cookies do navegador. O Django define um cookie CSRF HttpOnly e devolve um token mascarado em JSON, com resposta sem cache.
+2. O React envia e-mail e senha por `POST /api/auth/login/`, com `X-CSRFToken` e o cookie correspondente. O Vite encaminha `/api/` ao Django e reescreve o host do destino; a origem da página precisa constar em `CSRF_TRUSTED_ORIGINS`.
+3. `csrf_protect` aplicado ao método `dispatch` da view valida CSRF e origem antes do processamento DRF, inclusive para anônimos. Apenas configurar `SessionAuthentication` não protegeria o login e o cadastro anônimos, conforme a [documentação de autenticação do DRF](https://www.django-rest-framework.org/api-guide/authentication/#sessionauthentication). Não se aplica `csrf_protect` somente sobre a função já isenta criada por `as_view()`.
+4. O DRF limita tentativas e valida os campos. `authenticate` consulta o usuário pelo e-mail normalizado e verifica o hash com o backend do Django. E-mail desconhecido, senha incorreta e conta inativa têm a mesma resposta.
+5. `django.contrib.auth.login` renova a chave de sessão e o segredo CSRF. `SessionMiddleware` persiste a sessão no PostgreSQL e envia `sessionid` HttpOnly, SameSite=Lax, restrito ao host. O JSON contém somente `id`, `email` e `first_name`.
+6. Nas leituras seguintes, o navegador envia o cookie automaticamente; `AuthenticationMiddleware` e `SessionAuthentication` recuperam o usuário. `IsAuthenticated` protege `/api/auth/me/`. A navegação React não substitui essa permissão.
+7. `POST /api/auth/logout/` exige sessão e CSRF. `logout` chama o mecanismo de limpeza de sessão do Django: a sessão anterior deixa de existir no servidor e seu cookie não pode ser reutilizado para entrar.
+
+O cadastro recebe somente nome de exibição (`first_name`), e-mail, senha e confirmação. Rejeita campos extras, valida confirmação e executa `validate_password` com o usuário candidato, incluindo a comparação da senha com o e-mail e o nome. `create_user` aplica `set_password` e recebe flags administrativas explicitamente falsas. Não inicia sessão: o front-end mostra confirmação e leva ao login.
+
+O token CSRF é uma confirmação de segurança, não uma credencial de autenticação. Ele fica apenas em memória durante a escrita. Não há JWT, token de autenticação, armazenamento de credenciais em localStorage/sessionStorage ou leitura de cookies pelo JavaScript. O front-end busca o token antes de cada POST ou PATCH para acompanhar sua rotação. Requisições usam URL relativa, `credentials: same-origin`, `mode: same-origin` e `cache: no-store`.
+
+As respostas de autenticação não são armazenadas em cache. Erros CSRF têm JSON genérico em português; `config/exceptions.py` fornece códigos para sessão ausente e limitação de tentativas, e resposta genérica para falhas internas, sem registrar corpo ou texto da exceção. Senhas são marcadas como sensíveis para os relatórios do Django. A infraestrutura também deverá evitar logs de corpos, cookies e cabeçalhos CSRF.
+
+A sessão tem duração de oito horas e não é renovada por simples consultas. No React, a tela espera a primeira consulta de sessão e mantém um erro recuperável se a rede falhar. Em uma sessão autenticada, nova checagem acontece no retorno à aba e a cada minuto em primeiro plano. Uma resposta `403 / not_authenticated` leva ao login; `403 / csrf_failed` é um erro de segurança distinto. Respostas antigas de verificação são descartadas após login/logout para evitar restaurar um estado de navegação desatualizado.
+
+O roteamento por hash atende cadastro, login e as páginas autenticadas **Meus treinos** e **Exercícios**, sem dependência de router. **Meus treinos** permite criar/consultar/editar/arquivar/reativar fichas pessoais. **Exercícios** consulta somente o catálogo real da API, também reutilizado no editor de fichas.
+
+## Catálogo de exercícios implementado
+
+Foram preservados o modelo `Exercise`, seu Admin, `ExerciseSerializer` e a migração inicial construídos manualmente. O serializer continua retornando `id`, `name`, os códigos `muscle_group`/`equipment` e os rótulos `muscle_group_label`/`equipment_label`. A consulta aos dados existentes confirmou uma lista JSON sem paginação; esse contrato foi mantido.
+
+`ExerciseListView.get_queryset()` parte sempre de `is_active=True`. Aplica `search` por `name__icontains` e filtros exatos pelos códigos de grupo/equipamento, combinados com AND. Valores de classificação inválidos retornam 400. O `ListAPIView` recebe o queryset já filtrado antes de qualquer etapa de paginação; um teste com paginação temporária de um item confirma essa ordem. Nenhuma paginação foi ativada na API atual.
+
+`ExerciseMetadataView` responde em `/api/exercises/metadata/` e deriva pares `value`/`label` diretamente das escolhas do modelo. Tanto metadados quanto listagem exigem sessão autenticada, sem exigir `is_staff`; ambos recusam escrita. Os exercícios continuam sendo mantidos no Admin.
+
+`ExerciseCatalog.tsx` controla os campos do formulário e os critérios aplicados. Ao pressionar Buscar, `api.ts` codifica os critérios com `URLSearchParams` e faz GET relativo por `/api/`, usando o mesmo proxy e cookies da autenticação. Os rótulos exibidos vêm exclusivamente da API. Limpar restaura critérios vazios; requisições obsoletas são canceladas/ignoradas. Não há filtro local de uma página parcial nem dados simulados. Estados vazio, sem resultado, carregamento e erro são distintos; uma sessão expirada usa o mesmo fluxo de retorno ao login.
+
+O cliente HTTP existente usa caminhos relativos sob `/api/`, preservando `/api/auth/` nos métodos de sessão e CSRF. Os métodos de fichas reutilizam a mesma rotina de escrita com token CSRF novo. Não foram acrescentadas dependências ou rotinas de preenchimento de dados. A paleta atual foi mantida.
+
+### Bloqueio antigo resolvido
+
+Na entrega anterior, `models.Models` e `DataTimeField` no rascunho impediam importar workouts. O autor corrigiu esses erros e autorizou completar o módulo. A entrega atual executa verificações e testes com **todos** os aplicativos instalados. Não existe exclusão de módulos na configuração ou nos comandos atuais. Os resultados limitados da etapa anterior permanecem apenas como histórico em `validation.md`.
+
+## Fichas planejadas implementadas
+
+`Workout` mantém proprietário, nome de até 100 caracteres, descrição opcional, situação e datas do modelo manual. A API limita a descrição a 5.000 caracteres, também no formulário; o campo TextField existente foi preservado. O nome é aparado e não pode ser vazio/só espaços. `WorkoutExercise` relaciona ficha e exercício, posição, séries e repetições mínimas/máximas. Os inteiros ficam entre 1 e 2.147.483.647; o máximo não pode ser menor que o mínimo. É permitido salvar ficha vazia e repetir um exercício em posições distintas.
+
+Validadores do modelo, serializers e restrições CHECK no PostgreSQL protegem os valores. `ForeignKey(PROTECT)` impede apagar pelo ORM um exercício usado em fichas; a manutenção deve desativá-lo. A leitura dos itens não filtra exercícios inativos: retorna `exercise.is_active=false`, exibido com aviso. Um item existente pode permanecer e receber nova prescrição/posição, mas não se permite criar outra inclusão do exercício inativo nem trocar para outro inativo.
+
+As escritas usam `transaction.atomic()` nas views. Atualização e arquivamento bloqueiam a ficha com `select_for_update()` e verificam o proprietário antes de validar. Os exercícios recebidos são buscados e bloqueados em conjunto, ordenados por ID, até o fim do salvamento; a desativação pelo Admin não passa entre validação e inclusão. O serializer valida todos os IDs antes de escrever, remove somente itens omitidos e mantém os IDs dos itens recebidos. A unicidade `(workout, position)` é **DEFERRABLE INITIALLY DEFERRED**: o PostgreSQL confere o resultado ao concluir a transação, permitindo trocar duas posições sem colisão intermediária. Isso depende do PostgreSQL definido para o projeto, não de SQLite. Erros desfazem pai, remoções e alterações de itens juntos.
+
+O proprietário é sempre `request.user` na criação. Os payloads rejeitam campos extras; não se pode trocar owner, escrever no catálogo ou fornecer um ID global de item como alvo. Todas as buscas por ficha começam por `owner=request.user`; terceiros recebem 404. Itens recebidos precisam pertencer à própria ficha, mesmo que a outra ficha seja do mesmo usuário. Não existe API independente de escrita de itens nem DELETE de ficha. PATCH altera exclusivamente `is_active`; PUT salva nome/descrição e a lista completa de itens, inclusive vazia. Arquivar preserva os itens; editar uma ficha arquivada não a reativa.
+
+Leituras usam `prefetch_related` dos itens com `select_related("exercise")`, carregando as fichas e seus exercícios em duas consultas de dados. Sessão/CSRF e respostas sem cache seguem o fluxo existente. Os testes incluem login real entre módulos, isolamento de dois usuários, CSRF real, restrições de banco, troca de posições e falhas de gravação com rollback. Transações serializam escritas concorrentes, mas não mesclam edições de duas abas: a última gravação completa prevalece. Não há controle de revisão nesta etapa.
+
+No React, `Workouts.tsx` lista fichas e controla abertura, arquivamento e reativação. `WorkoutEditor.tsx` preserva o rascunho durante erros, usa IDs existentes e envia posições conforme a ordem visual. O catálogo existente recebe uma função de seleção no editor; opções e filtros continuam vindo da API. Os formulários de ficha e de busca são separados, sem forms aninhados. O contrato e o roteiro com duas contas estão em `workouts.md`.
+
+## Nome de exibição
+
+O nome reaproveita `accounts.User.first_name`, herdado de `AbstractUser` e presente na primeira migração com `max_length=150`. Não se criou um campo `display_name` duplicado, não se alterou o esquema e não houve preenchimento a partir do e-mail. O banco e o modelo continuam admitindo nomes vazios para preservar contas antigas e a criação administrativa de usuários; o cadastro público e a edição exigem um nome não vazio.
+
+`RegisterSerializer` e `UpdateNameSerializer` declaram `CharField` com o limite obtido dos metadados do modelo. Esse campo remove espaços externos e rejeita vazio/só espaços; não há expressão regular ASCII ou separação obrigatória entre nome e sobrenome. Acentos, espaços internos, hífens e apóstrofos permanecem como foram escritos. Os inputs dos dois formulários usam o mesmo limite de 150 caracteres. O nome completo escolhido, inclusive um apelido, pode ocupar `first_name`.
+
+`UserSerializer` já retornava `first_name`; login, GET e PATCH de `/api/auth/me/` mantêm o mesmo formato de dados básicos. O PATCH usa `IsAuthenticated`, autenticação por sessão e `csrf_protect` explícito no `dispatch`. Recebe somente `first_name` e rejeita todos os outros campos, inclusive `id` e `user_id`. O objeto passado ao serializer é sempre `request.user` e a gravação usa `save(update_fields=["first_name"])`; não há atualização de senha, e-mail, permissões ou conteúdo da sessão.
+
+No front-end, `AuthForm.tsx` coleta o nome no cadastro e `NameEditor.tsx` permite editar com os mesmos estilos, labels e estados de envio. `api.ts` obtém CSRF antes da escrita e envia PATCH relativo ao mesmo proxy. `App.tsx` recebe o usuário atualizado e troca a saudação imediatamente; também invalida consultas de sessão anteriores para que uma resposta antiga não sobrescreva o nome recém-salvo. Após recarregar, GET `/api/auth/me/` lê o nome persistido no PostgreSQL. Sem nome, a saudação é apenas **Olá!**, com **Editar nome** disponível.
+
+## Limites e configuração de produção
+
+O `ScopedRateThrottle` limita login a 10 chamadas/minuto e cadastro a 5/hora, por IP, incluindo respostas de validação inválida. Os escopos são independentes e `Retry-After` acompanha `429`. `LocMemCache` é explícito: cada processo tem uma cota própria, reinícios perdem contagens, requisições concorrentes podem exceder o limite e clientes atrás do mesmo proxy compartilham a cota. Isso é um limite básico de uso, sem garantia contra ataques, de acordo com os [limites documentados do throttling do DRF](https://www.django-rest-framework.org/api-guide/throttling/).
+
+`NUM_PROXIES=0` usa `REMOTE_ADDR`, ignorando `X-Forwarded-For` controlável pelo cliente. No desenvolvimento, o IP observado é o do Vite. Em produção, será necessário um proxy que elimine cabeçalhos forjados, uma cadeia de confiança definida, acesso direto ao Django bloqueado, cache compartilhado e proteção contra abuso na borda. Não basta aumentar limites nem confiar indiscriminadamente em cabeçalhos.
+
+Página e API deverão compartilhar uma origem HTTPS. `DEBUG=false` ativa Secure nos cookies de sessão e CSRF; HttpOnly e SameSite=Lax permanecem ativos. Hosts e origens CSRF devem conter somente os domínios HTTPS reais, e o domínio dos cookies continua restrito ao host. Configurar detecção de HTTPS atrás de um proxy confiável, redirecionamento e HSTS faz parte da preparação de produção detalhada no README. Não há necessidade de CORS enquanto esse desenho de mesma origem for mantido.
+
+**Antes da abertura pública:** implementar recuperação de senha e verificação de e-mail, revisar limitação de tentativas e política de cadastro, gerenciar segredos, testar backups, restringir a credencial do banco e agendar limpeza de sessões expiradas. Esses recursos não foram implementados nesta etapa.
+
+A paleta está centralizada em `frontend/src/styles.css`. Estados de sucesso, erro e aviso combinam texto e cores semânticas; foco tem contorno visível, campos têm labels e autocomplete, erros são associados aos campos e envios duplicados são bloqueados enquanto a operação está pendente. Os resultados numéricos de contraste estão em `validation.md`.
+
+## Execução e histórico propostos — ainda não implementados
+
+O quadro abaixo distingue os modelos atuais das futuras execuções. `Exercise`, `Workout` e `WorkoutExercise` já existem. Os nomes antigos da proposta (`WorkoutPlan`/`PlanExercise`) foram substituídos pelos modelos implementados, sem criar entidades duplicadas. Não há prescrição independente por série nesta etapa: cada item guarda a quantidade de séries e uma faixa de repetições comum a elas.
+
+| Entidade e situação | Campos/relações principais | Regra principal |
+| --- | --- | --- |
+| `Exercise` | nome, grupo muscular, equipamento, ativo; orientações futuras | Catálogo já existente e mantido pela administração |
+| `Workout` — implementado | `owner → User`, nome, descrição, ativo e datas | Ficha planejada privada, sem revisão ou exclusão definitiva na API |
+| `WorkoutExercise` — implementado | `workout → Workout`, `exercise → Exercise`, posição, séries, repetições mín./máx. | Ordem e prescrição; sem carga nesta etapa |
+| `PlannedSet` — somente se necessário no futuro | item da ficha, posição, repetições e carga alvo opcional | Possível evolução para prescrever séries diferentes |
+| `WorkoutSession` — futuro | `owner → User`, `source_workout` opcional, nome e prescrição copiados, início, fim, estado | Uma execução concreta; guarda o contexto independente da ficha |
+| `SessionExercise` | `session → WorkoutSession`, referência opcional ao exercício, nome/equipamento/notas/convenção copiados, posição | Fotografia dos dados usados no momento da execução |
+| `PerformedSet` | `session_exercise → SessionExercise`, posição, carga, repetições, instante de registro | Um registro por série efetivamente realizada |
+
+Uma série planejada é uma instrução. Uma série realizada é um fato registrado, com sua própria carga e repetições. Não representar um treino realizado apenas como uma relação com uma ficha mutável.
+
+### Ficha e histórico independentes
+
+No futuro início de uma sessão, copiar em uma transação o nome da ficha e os dados necessários dos exercícios para o contexto da sessão. Não há campo de revisão na ficha atual; só adicioná-lo se surgir necessidade concreta. As linhas realizadas guardarão os valores efetivos; uma prescrição não conta como série concluída. Se for necessário comparar previsto e realizado, guardar também os alvos como campos próprios da sessão, sem consultá-los depois na ficha mutável.
+
+Alterar o nome de um exercício, sua posição, a prescrição ou a ficha depois disso não altera as cópias da sessão. O histórico consulta dados da sessão, não os valores atuais do catálogo ou da ficha. Não é necessário implementar um mecanismo genérico de eventos ou versionamento para alcançar isso.
+
+As futuras referências `source_workout` e ao exercício servirão para navegação e poderão ser anuladas com `SET_NULL` caso a remoção física seja permitida. Nunca propagar a exclusão de ficha/catálogo para sessões realizadas. Preferir arquivamento de fichas e desativação de exercícios. Exclusão de conta e retenção de histórico precisam de uma política específica antes de serem implementadas.
+
+Depois de concluída, uma sessão não deve ser regravada por alterações em fichas. Correções deliberadas do próprio registro são outra operação, com validação de proprietário; rastreabilidade dessas correções poderá ser adicionada se necessária.
+
+### Carga e repetições por série
+
+Usar número decimal para carga, em kg, nunca ponto flutuante binário. A proposta é `DecimalField(max_digits=8, decimal_places=3)`, com valor não negativo. Repetições realizadas são inteiros positivos. Posições começam em 1 e devem ser únicas dentro do exercício da ficha/sessão; posições de exercícios devem ser únicas dentro da ficha/sessão.
+
+A convenção acompanha o exercício planejado e é **copiada para o exercício da sessão**. Não inferi-la apenas do nome do equipamento:
+
+| Convenção | Significado de `load_kg` | Exemplo |
+| --- | --- | --- |
+| `total` | Carga externa total movimentada, incluindo barra e anilhas quando aplicável | Barra de 20 kg + 10 kg em cada lado = 40 kg |
+| `per_dumbbell` | Carga de cada halter; guardar também a quantidade de halteres usados | Dois halteres de 12 kg: registrar 12 kg e quantidade 2 |
+| `machine` | Valor nominal indicado na máquina | Seleção de 35 kg: registrar 35 kg; não inferir força real das polias |
+
+Exercícios com peso corporal, sem carga adicional, registram `total` com 0 kg de carga **externa**; não incluem automaticamente a massa corporal. Assistência, faixas elásticas e máquinas em libras exigirão convenções próprias e explícitas antes de entrar no catálogo. Máquina/configuração devem ser identificadas para comparações; valores de máquinas diferentes não são automaticamente equivalentes.
+
+Uma futura evolução deve comparar o mesmo exercício, unidade, convenção e contexto. Se calcular volume para halteres, multiplicar carga por halter × quantidade × repetições, deixando a fórmula visível. Nada disso será calculado nesta etapa.
+
+### Isolamento dos dados
+
+Fichas e sessões possuem `owner` obrigatório. Exercícios e séries subordinados obtêm o proprietário pelo pai; evitar duplicar `owner` em toda tabela sem necessidade. Todas as listagens, buscas por ID, alterações e exclusões devem partir de querysets limitados a `request.user`. Conhecer o ID de outro usuário não autoriza acesso.
+
+Ao receber referências a ficha, exercício privado ou sessão, o servidor deve verificar a propriedade de cada relação na mesma operação. Não aceitar `owner` enviado pelo cliente: defini-lo com o usuário autenticado. Permissões apenas na interface e `IsAuthenticated` isoladamente não garantem isolamento. A API precisará de testes com pelo menos dois usuários para leitura e escrita, inclusive nas entidades subordinadas.
+
+No catálogo inicial, exercícios administrados podem ser lidos por todos os usuários autenticados, enquanto fichas e execuções são privadas. Caso haja exercícios personalizados no futuro, adicionar proprietário e escopo explícito, com as mesmas verificações de acesso.
+
+### Grupos e desafios futuros
+
+Proposta para `challenges`: `PrivateGroup`, `GroupMembership` com papel e estado, `Challenge` e `ChallengeParticipation`. O nome do grupo distingue o recurso de produto de `auth.Group`, usado apenas pelas permissões administrativas do Django. Convites, aceitação, saída e remoção serão regras próprias.
+
+**Ser membro de um grupo não concede acesso ao histórico individual.** As consultas de fichas, sessões e séries continuam limitadas ao proprietário, mesmo entre membros do mesmo grupo. Também não conceder `is_staff` ou permissões administrativas por participação em grupos.
+
+Se um desafio precisar de dados pessoais, criar uma concessão explícita e revogável de compartilhamento, vinculada ao usuário, ao grupo/desafio e ao escopo necessário: por exemplo, somente uma sessão escolhida ou um resumo específico de participação. Validar associação ativa e concessão no servidor. A visibilidade do desafio não permite navegar no restante do histórico. Definir como saída/revogação afeta os dados compartilhados antes de implementar o recurso.
+
+## Sequência das próximas etapas
+
+1. Completar a preparação de autenticação para abertura pública: verificação de e-mail, recuperação de senha e proteção de abuso na infraestrutura. Cadastro, login, consulta de sessão e logout já foram implementados com sessão e CSRF.
+2. Catálogo mínimo e fichas com prescrição de séries/repetições, autenticação e isolamento: implementados. Revisar a experiência antes de ampliar o domínio.
+3. Início/conclusão de sessões, cópias independentes da ficha e registro por série, com testes de preservação histórica.
+4. Histórico e evolução, com comparações que respeitem unidade e convenção de carga.
+5. Metas e grupos/desafios privados, após definir e testar consentimento e visibilidade.
+6. PWA instalável e decisões de cache/sincronização em etapa própria, sem presumir suporte offline.
+
+Não estão implementados gráficos, pontuação, grupos, IA, notificações, funcionamento offline ou deploy público. A preparação para produção está descrita no README; o Compose atual é exclusivamente de desenvolvimento.

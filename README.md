@@ -1,0 +1,254 @@
+# GymTC
+
+Aplicação de academia em desenvolvimento, com interface pensada para celular. Já foram implementados cadastro, login por e-mail, edição de nome, logout, catálogo de exercícios e fichas pessoais de treino. A autenticação usa sessões do Django com cookies HttpOnly e proteção CSRF. O catálogo consulta os exercícios reais mantidos pelo Admin. Em **Meus treinos**, cada pessoa cria, consulta, edita, arquiva e reativa suas próprias fichas.
+
+**Estado atual:** o autor corrigiu os erros de importação do antigo rascunho de Workout. O módulo foi completado com autorização nesta etapa e tem uma migração inicial aditiva. As verificações e a suíte completa agora usam todos os aplicativos, incluindo workouts, sem excluir módulos ou silenciar verificações. A limitação antiga está preservada como registro histórico em [docs/validation.md](docs/validation.md).
+
+## Requisitos e versões
+
+Instale o Docker Desktop com contêineres Linux e Docker Compose 2.20 ou superior. Não é necessário instalar Python, Node ou PostgreSQL na máquina para usar o Compose.
+
+| Componente | Versão fixada |
+| --- | --- |
+| Python | 3.13.18 |
+| Django | 5.2.19, linha 5.2 LTS |
+| Django REST Framework | 3.18.3 |
+| Psycopg | 3.3.8, instalação binária |
+| PostgreSQL | 17.11 |
+| Node.js | 22.23.4 |
+| React / React DOM | 19.3.1 |
+| TypeScript | 7.0.2 |
+| Vite / plugin React | 8.3.7 / 6.3.0 |
+
+Compatibilidade consultada em 10/11/2026: [Django 5.2 e Python](https://docs.djangoproject.com/en/5.2/releases/5.2/), [DRF](https://www.django-rest-framework.org/#requirements), [PostgreSQL e Psycopg no Django](https://docs.djangoproject.com/en/5.2/ref/databases/#postgresql-notes), [Node exigido pelo Vite](https://vite.dev/guide/). Os metadados dos registros oficiais PyPI e npm também foram conferidos, incluindo os requisitos do plugin React.
+
+As imagens oficiais estão fixadas por versão **e digest**. `backend/requirements.txt` fixa todas as dependências Python, com hashes; o Docker exige esses hashes na instalação. `frontend/package-lock.json` fixa a árvore npm com integridade; o Docker usa `npm ci`. Os arquivos de lock devem ser versionados. Atualizações de segurança exigem atualizar deliberadamente as versões, os locks e os digests.
+
+## Primeira execução
+
+Execute os comandos na raiz deste repositório. No PowerShell:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+No Linux/macOS, o equivalente é `test -f .env || cp .env.example .env`. Esses comandos preservam um `.env` que já exista.
+
+1. Edite `.env` e substitua `POSTGRES_PASSWORD` por uma senha local. Mantenha `POSTGRES_HOST=db`: esse é o nome do serviço na rede do Compose.
+2. Construa as imagens:
+
+```powershell
+docker compose build
+```
+
+3. Gere uma chave e copie a saída para `DJANGO_SECRET_KEY` no `.env`:
+
+```powershell
+docker compose run --rm --no-deps backend python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+4. Inicie o banco, aplique as migrações e suba os serviços:
+
+```powershell
+docker compose up -d db
+docker compose run --rm backend python manage.py migrate
+docker compose up -d
+docker compose ps
+```
+
+As migrações são aplicadas explicitamente; iniciar o servidor não altera o esquema automaticamente. O Compose espera o banco ficar saudável antes de iniciar o Django e espera a API ficar saudável antes de iniciar o front-end.
+
+- Página inicial: <http://localhost:5173>
+- Saúde da API: <http://localhost:8000/api/health/>
+- Administração do Django: <http://localhost:8000/admin/>
+
+A saúde retorna `200 {"status":"ok"}` quando consegue consultar o banco. Se o banco estiver indisponível, retorna `503 {"status":"unavailable"}`. Esse teste não substitui a aplicação de migrações. O diagnóstico continua disponível na API e não aparece na interface do produto.
+
+O `.env` local e os segredos não são versionados. Somente as variáveis necessárias a cada serviço são repassadas pelo Compose; o front-end recebe apenas o endereço interno do proxy. Não coloque segredos em variáveis `VITE_*`, pois elas podem ser incorporadas ao JavaScript público.
+
+## Atualizar uma instalação existente
+
+Preserve o `.env`, o banco e os volumes. Esta etapa adiciona `workouts/0001_initial.py`, preserva o modelo de usuário e as migrações anteriores e não adiciona dependências. Com o Docker Desktop iniciado, execute na raiz:
+
+```powershell
+docker compose up -d db
+docker compose run --rm backend python manage.py migrate
+docker compose up -d --build
+docker compose ps
+```
+
+O rebuild inclui os novos arquivos nas imagens. Caso o autoreload tenha parado durante uma edição que criou módulos novos, `docker compose restart backend` reinicia o servidor usando os arquivos atuais, preservando as sessões no banco. Reabra o terminal se o comando `docker` não for reconhecido após a instalação do Docker Desktop.
+
+## Autenticação e navegação
+
+Quando o Django estiver inicializando, abra <http://localhost:5173>. O React verifica a sessão antes de decidir a tela e usa rotas por hash, sem dependência adicional de roteamento: `#/cadastro`, `#/login`, `#/meus-treinos` e `#/exercicios`. O cadastro leva ao login com uma mensagem de sucesso; não inicia sessão automaticamente. A área autenticada tem navegação entre **Meus treinos** e **Exercícios**.
+
+| Método | Endpoint | Comportamento |
+| --- | --- | --- |
+| GET | `/api/auth/csrf/` | Retorna `csrfToken` mascarado e define o cookie CSRF |
+| POST | `/api/auth/register/` | Recebe `first_name`, `email`, `password`, `password_confirmation`; cria conta sem privilégios |
+| POST | `/api/auth/login/` | Recebe `email`, `password`; inicia sessão e retorna dados básicos do usuário |
+| GET | `/api/auth/me/` | Retorna `id`, `email` e `first_name` do usuário autenticado |
+| PATCH | `/api/auth/me/` | Altera somente `first_name` do usuário da sessão e retorna seus dados básicos |
+| POST | `/api/auth/logout/` | Invalida a sessão no servidor e remove o cookie de sessão |
+
+Todo POST e PATCH acima exige cookie CSRF e cabeçalho `X-CSRFToken`, incluindo cadastro e login anônimos. Antes de cada escrita, o React busca um token novo. Isso acompanha a rotação do CSRF no login. Cookies de sessão e CSRF são HttpOnly; o JavaScript usa o token mascarado da resposta JSON, não lê os cookies. Nenhuma credencial ou token de autenticação é salvo em localStorage ou sessionStorage.
+
+O e-mail inteiro é convertido para minúsculas e espaços externos são removidos, mantendo a política e as restrições do modelo existente. Os quatro validadores de senha do Django são aplicados com o usuário candidato, e senhas são salvas pelo manager que usa `set_password`. Senhas não são aparadas; os endpoints limitam sua entrada a 4096 caracteres. O cadastro aceita apenas os quatro campos documentados e rejeita campos administrativos.
+
+O campo **Como você quer ser chamado?** usa o `first_name` que já existia no usuário, com limite de **150 caracteres** no banco, na API e nos formulários. É obrigatório no cadastro e na edição: espaços externos são removidos, vazio/só espaços é recusado e acentos, espaços internos, hífens e apóstrofos são preservados. Não houve migração nem preenchimento artificial das contas antigas. Quem ainda não tem nome vê **Olá!**; quem cadastrou Gustavo vê **Olá, Gustavo!**, sem usar o e-mail como alternativa.
+
+Em **Meus treinos**, **Editar nome** abre um formulário simples com Salvar e Cancelar. A edição exige sessão e CSRF, aceita apenas `first_name` e salva em `request.user`, sem aceitar IDs como alvo. Atualiza a saudação na hora e persiste após recarregar. Senha, permissões e sessão não são alteradas.
+
+O login inválido retorna `401` com a mesma mensagem para e-mail desconhecido, senha incorreta e conta inativa. A consulta privada sem sessão retorna `403` com `code: not_authenticated`, comportamento da autenticação de sessão do DRF. Falha CSRF também retorna `403`, com `code: csrf_failed`. A interface distingue esses casos. A sessão dura oito horas, sem renovação a cada consulta. Em uma página autenticada, a sessão é conferida ao voltar à aba e a cada minuto enquanto ela estiver visível; uma sessão expirada leva ao login. Uma falha de conexão é informada sem presumir que o usuário saiu.
+
+Há limitação básica por IP: **10 tentativas de login/minuto** e **5 de cadastro/hora**, incluindo envios inválidos. O retorno é `429` com `Retry-After`. Usa o cache local em memória de cada processo; reinícios, múltiplos workers e concorrência limitam sua eficácia. Não é proteção suficiente contra ataques. Não se confia em `X-Forwarded-For` (`NUM_PROXIES=0`); atrás do Vite, clientes compartilham o IP do proxy e também a cota. Antes da abertura pública, serão necessários limites na infraestrutura, identificação confiável do IP e armazenamento compartilhado apropriado.
+
+Recuperação de senha e verificação de e-mail **continuam pendentes antes da abertura pública**. As fichas planejadas estão disponíveis; sessões realizadas, cargas, histórico, metas e grupos continuam pendentes.
+
+Veja o [roteiro no navegador e no Insomnia](docs/auth-testing.md), com exemplos de JSON, cookies, CSRF e o caminho do nome entre formulário, API e banco.
+
+## Catálogo de exercícios
+
+A página **Exercícios** mostra nome, grupo muscular principal e equipamento, usando os rótulos em português retornados pela API. Digite a busca e/ou escolha filtros e pressione **Buscar**. **Limpar busca e filtros** restaura a consulta completa de exercícios ativos. Há estados de carregamento, catálogo vazio, nenhum resultado e falha com **Tentar novamente**. Sessão expirada mantém o redirecionamento para login.
+
+- `GET /api/exercises/`: listagem autenticada, preservando o formato de lista JSON sem paginação existente. Parâmetros opcionais: `search` (parte do nome, sem distinção de maiúsculas), `muscle_group` e `equipment` (códigos do modelo).
+- `GET /api/exercises/metadata/`: listas `muscle_groups` e `equipment`, com pares `value`/`label` derivados de `Exercise.MuscleGroup.choices` e `Exercise.Equipment.choices`. Não há classificações duplicadas no React.
+
+Os filtros são combinados no banco antes da etapa de paginação do DRF. A API de catálogo continua somente de leitura para usuários comuns autenticados; manutenção permanece no Django Admin. O modelo, o Admin, o serializer e a migração de Exercise feitos manualmente foram mantidos. Não houve preenchimento automático do catálogo.
+
+Consulte [docs/catalog.md](docs/catalog.md) para contrato, comandos e roteiro curto de revisão. O mesmo componente de catálogo, com os mesmos filtros e metadados, permite selecionar exercícios no editor de fichas.
+
+## Fichas de treino
+
+Em **Meus treinos**, use **Criar treino**, preencha nome e descrição opcional e abra **Selecionar exercícios do catálogo**. Cada inclusão tem séries, repetições mínimas/máximas e controles **Subir**, **Descer** e **Remover**. É possível repetir um exercício em posições distintas ou salvar uma ficha vazia. O formulário é preservado se o salvamento falhar e bloqueia novos envios durante a requisição.
+
+**Arquivar** pede confirmação e preserva os itens. O seletor **Consultar fichas → Arquivados** permite consultar, editar e **Reativar**. Um exercício desativado no Admin continua visível nas fichas que já o usam, com aviso de indisponibilidade para novas inclusões. A API não oferece exclusão definitiva da ficha.
+
+| Método | Endpoint | Comportamento |
+| --- | --- | --- |
+| GET | `/api/workouts/?status=active` | Próprias fichas ativas; `archived` e `all` também são aceitos |
+| POST | `/api/workouts/` | Cria ficha, definindo o proprietário pela sessão |
+| GET | `/api/workouts/{id}/` | Consulta ficha própria com seus itens e exercícios |
+| PUT | `/api/workouts/{id}/` | Salva nome, descrição e lista completa de itens em transação |
+| PATCH | `/api/workouts/{id}/` | Recebe somente `is_active` para arquivar/reativar |
+
+Todos exigem autenticação; escritas exigem CSRF. Fichas de terceiros retornam 404, e IDs de itens de outra ficha são rejeitados. A resposta atual é uma lista sem paginação. Não há botão para iniciar treino nem registro de execução.
+
+Veja [docs/workouts.md](docs/workouts.md) para o contrato com exemplos, explicações dos modelos/transações e roteiro com duas contas.
+
+## Comandos do dia a dia
+
+Com o ambiente em execução:
+
+```powershell
+# Verificar a configuração do Compose sem imprimir valores das variáveis
+docker compose config --quiet
+
+# Verificar Django e alterações de modelos sem migração correspondente
+docker compose exec backend python manage.py check
+docker compose exec backend python manage.py makemigrations --check --dry-run
+
+# Aplicar migrações e inspecionar seu estado
+docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py showmigrations
+
+# Criar superusuário: solicita e-mail e senha interativamente
+docker compose exec backend python manage.py createsuperuser
+
+# Executar os testes com um banco de teste separado
+docker compose exec backend python manage.py test
+
+# Verificar TypeScript e gerar frontend/dist
+docker compose exec frontend npm run build
+
+# Consultar saúde diretamente e através do proxy do front-end
+curl.exe http://localhost:8000/api/health/
+curl.exe http://localhost:5173/api/health/
+
+# Consultar os logs (Ctrl+C encerra apenas o acompanhamento)
+docker compose logs -f --tail=100
+docker compose logs -f --tail=100 backend frontend db
+```
+
+No Linux/macOS, use `curl` no lugar de `curl.exe`. Os testes do Django criam e removem **somente o banco de teste**; o usuário local criado pela imagem do PostgreSQL tem a permissão necessária. Não execute a suíte apontando para um banco de produção.
+
+Para parar preservando contêineres e dados, e depois continuar:
+
+```powershell
+docker compose stop
+docker compose start
+```
+
+Para remover os contêineres e a rede, preservando os dados, e depois recriá-los:
+
+```powershell
+docker compose down
+docker compose up -d
+```
+
+O volume `postgres_data` mantém o banco quando os contêineres são parados ou removidos. **Apagar volumes é uma operação diferente e destrutiva:** remove os dados persistidos; não faz parte do procedimento normal. Faça backup antes de qualquer remoção deliberada de volumes. Alterar `POSTGRES_PASSWORD`, `POSTGRES_USER` ou `POSTGRES_DB` no `.env` não reconfigura um banco já inicializado; alterações existentes precisam ser feitas no PostgreSQL, preservando os dados.
+
+O código-fonte usa bind mounts para recarga durante o desenvolvimento. Ao mudar dependências Python, reconstrua o back-end. Ao mudar dependências npm, atualize também o volume de `node_modules`:
+
+```powershell
+docker compose build backend frontend
+docker compose run --rm --no-deps frontend npm ci
+docker compose up -d --build
+```
+
+O volume `frontend_node_modules` separa as dependências Linux das dependências instaladas no host. Para regenerar o lock Python após uma alteração deliberada em `requirements.in`, foi usado o utilitário de desenvolvimento `uv 0.13.7`:
+
+```powershell
+uv pip compile backend/requirements.in --universal --generate-hashes --python-version 3.13 --output-file backend/requirements.txt
+```
+
+Para o npm, use Node 22 e npm 10, execute `npm install` dentro de `frontend/` após alterar `package.json` e versione o lock atualizado. Para instalar a árvore já fixada, use `npm ci`.
+
+## Estrutura
+
+Para instalar dependências diretamente com Python/Node e preparar PostgreSQL isolado em um ambiente remoto, veja [docs/cloud-development.md](docs/cloud-development.md). O guia inclui variáveis novas, migrações, testes, build e os passos oficiais para conectar o repositório ao Codex Cloud. O envio ao GitHub não configura esse ambiente automaticamente; o banco e os segredos do notebook ficam locais.
+
+```text
+backend/
+  config/          configurações, URLs, saúde e entradas WSGI/ASGI
+  accounts/        usuário, admin, serializers, endpoints de sessão e testes
+  exercises/       catálogo manual, consulta filtrada, metadados e testes
+  workouts/        fichas, itens planejados, API privada, migração e testes
+  challenges/      módulo reservado para grupos e desafios futuros
+frontend/
+  src/             navegação, formulários, cliente HTTP e estilos responsivos
+  vite.config.ts   proxy local de /api para o Django
+docs/
+  architecture.md decisões e modelo de dados proposto
+  validation.md   verificações executadas e limitações desta entrega
+  auth-testing.md roteiro manual de autenticação/nomes e caminho dos dados
+  catalog.md      integração do catálogo, comandos e roteiro de revisão
+  workouts.md     contrato de fichas, modelos/transações e teste com duas contas
+  cloud-development.md requisitos e comandos para desenvolvimento remoto isolado
+compose.yaml       três serviços e volumes persistentes
+.env.example       nomes das variáveis e valores de exemplo
+```
+
+`accounts.User`, `exercises.Exercise`, `workouts.Workout` e `workouts.WorkoutExercise` têm modelos e migrações. Workout reaproveita os campos manuais; WorkoutExercise acrescenta os itens planejados. `AUTH_USER_MODEL` já aponta para o usuário por e-mail na primeira migração; `username` não existe. Os grupos de permissões nativos do Django não são os futuros grupos privados do produto.
+
+## Desenvolvimento, origens e produção
+
+O `.env.example` ativa `DJANGO_DEBUG=true` explicitamente. Sem essa variável, o Django usa `false`. Hosts e origens CSRF têm listas explícitas, sem curingas. O Compose publica as portas somente em `127.0.0.1`; o banco não tem porta publicada para o host.
+
+O navegador chama `/api/` na mesma origem da página. O Vite encaminha as chamadas para `http://backend:8000` na rede Docker, com `changeOrigin=true`. A origem original da página continua no cabeçalho `Origin`, por isso `http://localhost:5173` e `http://127.0.0.1:5173` estão explicitamente na lista CSRF. Não há necessidade de CORS nesse fluxo; `CSRF_TRUSTED_ORIGINS` não habilita CORS. Use sempre o mesmo host ao testar: cookies de `localhost` não são os de `127.0.0.1`.
+
+Esta configuração não está pronta para produção. Antes dessa etapa será necessário:
+
+- Desativar debug, usar chave exclusiva e um gerenciador de segredos; restringir hosts e origens aos domínios reais.
+- Substituir `runserver` e o servidor de desenvolvimento Vite por servidor de aplicação e distribuição dos arquivos de `npm run build`, com proxy de `/api/`.
+- Servir página e `/api/` sob a mesma origem HTTPS, preservando cookies e `Origin` no proxy. Com `DJANGO_DEBUG=false`, `SESSION_COOKIE_SECURE` e `CSRF_COOKIE_SECURE` já ficam ativos; ambos os cookies são HttpOnly, host-only e SameSite=Lax. HTTP local exige `DJANGO_DEBUG=true`. Não definir um domínio de cookie amplo nem usar curingas nas origens.
+- Configurar redirecionamento HTTPS e HSTS após validar a infraestrutura. Se o proxy terminar TLS, configurar `SECURE_PROXY_SSL_HEADER` somente depois de garantir que ele remove cabeçalhos enviados pelo cliente e escreve os seus próprios; o Django deve reconhecer a requisição como HTTPS. Esse cabeçalho não é confiado automaticamente nesta configuração local.
+- Configurar cache compartilhado e limites adequados na borda. Alterar `NUM_PROXIES=0` somente depois de estabelecer a cadeia exata de proxies confiáveis, impedir acesso direto ao back-end e sanitizar `X-Forwarded-For`. O limitador em memória atual não é uma barreira contra força bruta ou DoS.
+- Entregar verificação de e-mail, recuperação de senha e revisar políticas de abuso, logs e retenção de sessões antes de abrir o cadastro ao público. Agendar `python manage.py clearsessions` para remover sessões expiradas do banco.
+- Usar credencial de banco com privilégios mínimos, backups testados, migrações controladas e estratégia de arquivos estáticos do admin (`collectstatic`).
+- Executar `python manage.py check --deploy` com as configurações reais e tratar os avisos.
+
+A interface é responsiva, mas o acesso por um celular físico na rede local exige configurar conscientemente a publicação das portas, o firewall e as listas de hosts/origens para o endereço da máquina. Ainda não há instalação PWA, service worker nem funcionamento offline.
+
+O modelo proposto e a ordem das próximas etapas estão em [docs/architecture.md](docs/architecture.md). Os resultados efetivamente obtidos nesta máquina estão em [docs/validation.md](docs/validation.md).

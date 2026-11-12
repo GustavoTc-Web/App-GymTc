@@ -1,0 +1,200 @@
+# Registro de validação
+
+## Etapa 5 — fichas pessoais, com todos os aplicativos carregados
+
+Executada em **11/11/2026**, depois que o autor corrigiu `models.Models` e `DataTimeField` e autorizou completar workouts. **O bloqueio descrito na etapa 4 foi resolvido.** A configuração normal de `INSTALLED_APPS` foi mantida. Nenhum módulo foi excluído nem verificação silenciada nos comandos desta etapa; os registros anteriores abaixo descrevem o estado na época de cada entrega.
+
+| Verificação efetivamente executada | Resultado |
+| --- | --- |
+| Base antes das alterações: `check --database default` e `python manage.py test` no Compose | Nenhum problema; **56 testes passaram** com todos os apps, incluindo workouts |
+| Geração de `makemigrations workouts` e revisão de `migrate --plan` | Somente `workouts/0001_initial.py`: criação aditiva de Workout, WorkoutExercise e restrições |
+| `migrate --noinput` e `showmigrations workouts` no banco existente | Migração aplicada, `[X] 0001_initial`; sem recriar banco ou volumes |
+| `makemigrations --check --dry-run`, para todos os módulos | Nenhuma alteração pendente |
+| `check --database default` final | Nenhum problema, **0 silenced** |
+| `migrate --check` final | Sucesso, nenhuma migração pendente |
+| Suíte completa final `python manage.py test --verbosity 1` | **89 testes passaram em 16,367 s**; 56 anteriores e 33 novos de fichas/integração |
+| Build no host e no contêiner frontend: `npm run build` | TypeScript e Vite passaram nos dois; 22 módulos |
+| Verificação finita do cliente `api.ts` no Node, com fetch simulado | Sessão/CSRF, POST/PUT/PATCH de fichas, filtros, lista de arquivados, erros de itens e expiração passaram |
+| HTTP real direto no Django e pelo proxy Vite | Saúde 200; me/catálogo/metadados/fichas anônimos 403; POST sem CSRF em login/cadastro/fichas 403 `csrf_failed` |
+| Preservação do banco existente antes/depois da migração | Contagens e SHA-256 de todas as linhas de usuários, sessões e exercícios idênticos; 1 usuário, 2 sessões, 1 exercício |
+| Navegador automatizado | Host indisponível; **sem validação visual ou interação observada do React** em celular/desktop |
+| `docker compose ps` final | Backend e banco saudáveis; frontend em execução |
+
+Os testes usaram o banco isolado `test_gymtc`, criado/removido pelo test runner. Os novos casos cobrem criar/consultar/editar/remover itens/reordenar/arquivar/reativar, ficha vazia, repetição de exercício, nome/números/faixas/posições inválidos, IDs duplicados, propriedade de ficha e item entre dois usuários e entre duas fichas do mesmo usuário, rejeição de escolha/troca de owner, catálogo sem escrita aninhada, CSRF real, origem indevida, inativos existentes preservados e novas inclusões de inativos recusadas, proteção de exclusão do catálogo, duas consultas de dados e falha sem gravação parcial.
+
+Os testes de banco usam `TransactionTestCase` para verificar as restrições positivas/faixa/nome e, **em commit real**, a unicidade adiável de posições e sua troca. Dois testes provocam `IntegrityError` somente no banco de teste para confirmar rollback da criação e da edição, incluindo restauração de remoções. As duas mensagens genéricas de falha interna exibidas durante a suíte são esperadas nesses testes; nenhum texto da exceção simulada é exposto na resposta.
+
+O caso integrado usa login por e-mail/senha com `APIClient(enforce_csrf_checks=True)`, sem `force_authenticate` ou `force_login` nesse fluxo. Verifica sessão/nome, busca + grupo + equipamento, metadados, criação/edição/arquivamento/reativação de ficha e logout invalidando o acesso. Esse é um teste através do middleware/rotas reais do Django no banco isolado, **não uma execução de navegador**. Os demais testes de fichas entram com sessão de usuário comum via `force_login` e continuam usando verificações reais de CSRF.
+
+As sondagens de rede no Compose foram limitadas a leituras anônimas e POSTs sem CSRF, que foram recusados antes da escrita. Não foi criada conta/ficha/exercício no banco de desenvolvimento para testar. O primeiro acesso interno por `frontend:5173` foi bloqueado corretamente pelo allowedHosts do Vite; repetido com `Host: localhost:5173`, como no navegador, o proxy retornou o contrato esperado. Hosts e origens não foram ampliados para contornar a proteção.
+
+O modelo/admin/serializer/migração manual de Exercise, o usuário por e-mail e as migrações anteriores foram preservados. O Workout manual recebeu apenas sua complementação autorizada. Não houve atualização de dependências, preenchimento automático de catálogo, remoção de dados/arquivos/volumes, deploy ou push. Os serviços Compose já estavam em execução. Não foi iniciado servidor auxiliar ou monitoramento contínuo; todos os comandos de validação terminaram.
+
+O roteiro visual e de isolamento com duas contas está em [workouts.md](workouts.md). Interação React, foco e apresentação em larguras de celular/desktop continuam pendentes de revisão manual porque a ferramenta retornou `The browser access host is unavailable`.
+
+## Etapa 4 — catálogo de exercícios e trabalho manual preservado
+
+### Resultados efetivamente obtidos
+
+| Verificação | Resultado |
+| --- | --- |
+| Verificação Django normal no Compose | **Falhou antes das alterações** ao importar `workouts/models.py`: `models.Models` não existe |
+| Inspeção do catálogo com dados reais, em processo isolado sem workouts | Lista JSON sem paginação; um exercício ativo existente; códigos e rótulos confirmados |
+| Django `check --database default` no processo isolado | Nenhum problema nos apps carregados |
+| `makemigrations exercises --check --dry-run` no processo isolado | Nenhuma alteração pendente em exercises; nenhum arquivo gerado |
+| Testes `accounts exercises config` no processo isolado | **56 testes passaram**, sendo 14 novos de catálogo e os 42 existentes |
+| `npm run build` no host | TypeScript e Vite passaram |
+| Verificação do cliente `api.ts` com fetch simulado no Node, sem dependências novas | Rotas de sessão/CSRF preservadas, query params codificados, metadados, erro de conexão e sessão expirada confirmados |
+| Nova consulta filtrada e de metadados com dados reais | Views/rotas retornaram status 200 em processo; linha existente e conteúdo do catálogo preservados |
+| Acesso ao navegador automatizado | Indisponível; sem revisão visual |
+
+O isolamento consistiu em retirar `workouts.apps.WorkoutsConfig` apenas de `settings.INSTALLED_APPS` no processo Python de validação, antes de `django.setup()`. Não houve modificação de `config/settings.py`, de `.env` ou do módulo workouts. O banco de teste separado `test_gymtc` foi criado e removido pelo Django; o banco de desenvolvimento não foi limpo, migrado ou preenchido.
+
+Os testes cobrem usuário comum autenticado, anonimato recusado na lista e nos metadados, ausência de inativos, busca por nome, ambos os filtros e suas combinações, limpeza dos critérios, catálogo vazio, nenhum resultado, códigos inválidos, contrato do serializer e rótulos em português. Escritas autenticadas com CSRF válido retornaram 405, sem modificar os fixtures. Um teste habilitou paginação de um item apenas durante sua execução e confirmou filtros anteriores à paginação.
+
+A inspeção de dados reais utilizou as views DRF e o resolvedor de URLs, com uma identidade de leitura fornecida pelo `APIRequestFactory`. Não criou usuário, sessão ou exercício no banco de desenvolvimento. O catálogo tinha um exercício ativo, **Supino Inclinado**, **Peito**, **Halteres**. A consulta `search=SUPINO&muscle_group=chest&equipment=dumbbell` encontrou esse registro. Uma comparação das linhas antes/depois confirmou que permaneceram iguais. Essa inspeção não equivale a um teste HTTP completo do servidor normal.
+
+### Limites e preservação
+
+O rascunho manual `Workout` foi mantido sem correções: a falha em `models.Models` bloqueia a inicialização global; a leitura também identificou `DataTimeField`. Não foi gerada migração para Workout nem inspecionado um plano global de migrações que dependesse de importá-lo. A verificação limitada a exercises não deve ser confundida com aprovação do projeto inteiro.
+
+O modelo, o Admin, o serializer e a migração manual de Exercise foram preservados. O módulo workouts e a configuração normal foram conferidos por hashes. Não foram adicionadas dependências, dados de catálogo ou funcionalidades de treino, nem feitos deploy/push/instalação de serviço externo. Nenhum processo novo de monitoramento ou servidor auxiliar ficou ativo.
+
+O host de navegador retornou `The browser access host is unavailable`: não foram observados navegação, busca, filtros ou layout em celular/desktop. Além disso, o teste completo pelo servidor normal/proxy ficou bloqueado pelo rascunho de Workout. O roteiro para revisão manual e os comandos reproduzíveis de validação isolada estão em `catalog.md`.
+
+## Etapa 3 — nome de exibição
+
+Reaproveitado `accounts.User.first_name`, já existente com limite de 150 caracteres. O modelo, o manager, a primeira migração, as dependências e a configuração das sessões foram mantidos. Não há migração nova ou operação de preenchimento/limpeza dos nomes antigos. O `.env` e os volumes não foram modificados.
+
+| Verificação executada | Resultado |
+| --- | --- |
+| `docker compose exec -T backend python manage.py check --database default` | Nenhum problema |
+| `docker compose exec -T backend python manage.py makemigrations --check --dry-run` | Nenhuma alteração de modelo pendente |
+| `docker compose exec -T backend python manage.py test --verbosity 1` | **42 testes passaram**, incluindo os 31 anteriores e 11 novos |
+| `npm run build` em `frontend/` | TypeScript e Vite concluídos no host |
+| HTTP pelo proxy Vite na rede Compose | Cadastro com nome, login, PATCH do nome, nova consulta e logout concluídos |
+| PATCH autenticado sem CSRF pelo proxy real | `403 / csrf_failed`; nenhuma atualização aplicada |
+| Cookie de sessão e hash de senha antes/depois do PATCH | Preservados |
+| Estado do Compose após os testes | Back-end e banco saudáveis; front-end em execução |
+
+Os novos testes cobrem nome obrigatório no cadastro, vazio/só espaços/nulo/ausente, limite aceito de 150 e recusa de 151 caracteres, remoção de espaços externos, preservação de acentos, espaços internos, hífens e apóstrofos, retorno no login e na consulta, edição autenticada, recusa sem autenticação ou CSRF e origem indevida. Também cobrem rejeição de IDs, e-mail, senha e permissões no PATCH e isolamento entre dois usuários.
+
+Uma conta antiga sem nome é criada pelo manager no teste, entra normalmente, recebe nome vazio na API e pode preencher o nome sem trocar senha, permissões, chave, conteúdo ou validade da sessão. Uma nova consulta com outro cliente usando a mesma sessão continua autenticada e retorna o nome salvo. Isso verifica persistência e compatibilidade sem alterar contas preexistentes.
+
+O teste HTTP usou uma conta temporária criada para esse fim, enviou cadastro com `first_name: "  Gustavo  "`, confirmou o nome normalizado no login, recusou PATCH sem CSRF, salvou outro nome com acento/apóstrofo e confirmou a gravação em novo GET. Verificou que hash de senha e cookie de sessão não mudaram com a edição e exercitou novamente o logout. Apenas essa conta temporária foi removida; as contas anteriores e os volumes foram preservados. Os testes de unidade usaram o banco de teste separado do Django.
+
+Não houve teste visual ou execução observada do React em navegador: a ferramenta retornou `The browser access host is unavailable`. A atualização imediata da saudação, os estados do editor e o foco foram implementados e passaram no build; a revisão visual/por teclado permanece manual, conforme o roteiro atualizado em `auth-testing.md`. Nenhuma funcionalidade de treino foi acrescentada.
+
+## Etapa 2 — autenticação e paleta
+
+Executada em 10/11/2026 no projeto existente. O modelo de usuário, o manager, os locks e a migração `accounts/0001_initial.py` foram preservados; o SHA-256 da migração foi conferido antes e depois. O `.env` e os volumes existentes foram preservados.
+
+| Verificação | Resultado |
+| --- | --- |
+| Leitura de README, arquitetura, código, proxy e origens | Concluída antes das alterações |
+| Django `check --database default`, nativo e no Compose | Nenhum problema |
+| `makemigrations --check --dry-run`, nativo e no Compose | Nenhuma alteração de modelo pendente |
+| `migrate --noinput`, nativo e no Compose | Nenhuma migração a aplicar; banco existente mantido |
+| `python backend/manage.py test accounts config --verbosity 2`, nativo | 31 testes passaram com PostgreSQL 18.0 isolado |
+| Teste específico do limite com cabeçalhos X-Forwarded-For distintos | Passou; o IP encaminhado não contorna a cota |
+| `docker compose exec -T backend python manage.py test --verbosity 1` | 31 testes passaram com PostgreSQL 17.11 do Compose |
+| `npm run build` no host | TypeScript e Vite passaram |
+| `docker compose exec -T frontend npm run build` | TypeScript e Vite passaram com o código final |
+| `docker compose config --quiet` | Configuração válida |
+| Fluxo HTTP completo via Vite nativo e via rede do Compose | Cadastro, login, consulta privada e logout passaram com cookies e CSRF reais |
+| Estado dos serviços Compose após reinício do back-end | Back-end e banco saudáveis; front-end em execução |
+
+Os 22 testes novos e os 9 anteriores cobrem senha com hash, os quatro validadores, confirmação, campos obrigatórios, unicidade e normalização de e-mail, rejeição de privilégios administrativos, preservação dos espaços da senha, login válido/inválido/inativo com erro genérico, campos básicos de usuário, consulta privada, cookie HttpOnly, expiração e invalidação de sessão, logout somente POST, rotação de sessão/CSRF, origens confiáveis e recusadas, token ausente/incorreto, cotas e resposta interna sem detalhes sensíveis. O cliente dos novos testes usa `APIClient(enforce_csrf_checks=True)`; a proteção CSRF não foi simulada nem desativada.
+
+No smoke HTTP, um cliente com cookie jar próprio percorreu: HTML e saúde `200`, `me` anônimo `403`, login sem CSRF `403`, cadastro `201`, `me` ainda anônimo `403`, login válido `200`, `me` autenticado `200`, logout com token anterior ao login `403`, logout com novo token `200` e `me` novamente `403`. A reutilização do cookie de sessão antigo também retornou `403`. Somente a conta temporária criada por cada smoke foi removida; as contas preexistentes foram mantidas.
+
+No Compose, o smoke foi executado de dentro do back-end contra `http://frontend:5173`, atravessando o proxy Vite e retornando ao Django. Foram enviados `Host: localhost:5173` e `Origin: http://localhost:5173`, correspondentes ao endereço público local, para exercitar as listas reais de hosts/origens. As credenciais e os tokens temporários não foram impressos. O teste nativo usou portas alternativas 15173/18000 para preservar os serviços já abertos em 5173/8000.
+
+O Docker estava instalado fora do PATH, em `%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin`. Foi localizado e usado com caminho absoluto: Engine 29.6.2 e Compose 5.3.1. Os contêineres já existiam e foram reutilizados; não houve remoção ou recriação do banco/volumes. O back-end foi reiniciado porque seu autoreload havia parado ao detectar uma configuração antes de o novo módulo terminar de ser criado. As verificações posteriores e o fluxo HTTP passaram.
+
+### Contraste calculado
+
+Razões calculadas com luminância relativa sRGB e fórmula WCAG `(L_clara + 0,05) / (L_escura + 0,05)`:
+
+| Uso | Razão |
+| --- | --- |
+| Texto principal / fundo | 17,06:1 |
+| Texto principal / cartão | 13,98:1 |
+| Texto secundário / cartão | 9,85:1 |
+| Texto do botão principal normal / azul | 4,94:1 |
+| Texto do botão principal hover | 6,41:1 |
+| Texto do botão principal pressionado | 8,34:1 |
+| Texto desabilitado / fundo desabilitado | 6,97:1 |
+| Link e contorno de foco / cartão | 6,83:1 |
+| Link hover / cartão | 8,77:1 |
+| Borda de campo/botão / cartão | 3,07:1 |
+| Borda de campo/botão / fundo | 3,75:1 |
+| Sucesso / seu fundo | 10,07:1 |
+| Erro / seu fundo | 8,15:1 |
+| Aviso / seu fundo | 10,65:1 |
+
+O foco usa contorno de 3 px afastado 4 px do componente, contrastando com o cartão/fundo ao redor. O estado desabilitado mantém cores explícitas, sem reduzir a opacidade do texto. As combinações de texto verificadas superam 4,5:1; bordas e foco superam 3:1 nos fundos adjacentes. Isso não substitui auditoria visual e de acessibilidade da interface renderizada.
+
+### Limitações desta etapa
+
+- O host de acesso automatizado ao navegador estava indisponível (`The browser access host is unavailable`). Não houve inspeção visual em desktop/celular, navegação por teclado real, execução do React observada em navegador ou teste em aparelho físico. O build e o fluxo HTTP não comprovam esses comportamentos visuais; use o roteiro de `auth-testing.md`.
+- Não foi executado o Insomnia nesta máquina; o documento entrega um roteiro manual. Cookies e CSRF foram exercitados pelos clientes HTTP e pelos testes Django.
+- HTTPS real, terminação TLS, cabeçalhos de proxy de produção e cookies Secure em navegador de produção não foram testados. Estão configurados/documentados para a etapa de produção.
+- A suíte comprova cotas básicas sequenciais; não comprova resistência a ataques, limites distribuídos ou concorrência. O cache local é uma limitação conhecida.
+
+Os processos temporários nativos e o cluster isolado usados pela validação foram encerrados, preservando seus arquivos em `.local/`. O Compose existente permanece em execução para uso local. Não foram implementados recuperação de senha, verificação de e-mail ou CRUD de treinos.
+
+## Etapa 1 — estrutura inicial (registro histórico)
+
+Validação inicial realizada em 10/11/2026, no Windows. Naquele momento a pasta estava vazia e o Docker não estava disponível ao executor. As limitações abaixo descrevem aquela entrega, não substituem os resultados da etapa 2 acima.
+
+### Resultados
+
+| Verificação executada | Resultado |
+| --- | --- |
+| Consulta de compatibilidade nas documentações oficiais e metadados PyPI/npm | Versões compatíveis e fixadas |
+| Consulta das imagens oficiais no registro Docker | Tags existentes; digests fixados nos Dockerfiles e Compose |
+| Instalação Python com o lock e `--require-hashes` | Concluída |
+| `python -m pip check` | Nenhuma dependência incompatível |
+| `python backend/manage.py makemigrations accounts --noinput` | Gerou `accounts/0001_initial.py` com o usuário personalizado |
+| `python backend/manage.py migrate --noinput` | Todas as migrações aplicadas em um banco PostgreSQL vazio e isolado |
+| `python backend/manage.py check --database default` | Nenhum problema encontrado |
+| `python backend/manage.py makemigrations --check --dry-run` | Nenhuma alteração pendente |
+| `python backend/manage.py test accounts config --verbosity 2` | **9 testes passaram**; banco de teste criado e removido pela suíte |
+| `npm install --no-fund` | Lock gerado; auditoria npm não reportou vulnerabilidades |
+| `npm ci --no-fund --prefer-offline` | Instalação reproduzida a partir do lock; auditoria sem vulnerabilidades reportadas |
+| `npm run build` | TypeScript e build Vite concluídos |
+| `docker-compose.exe config --quiet` | Configuração aceita pelo validador oficial Compose 5.7.0 |
+| HTTP direto em `:8000/api/health/` | `200 {"status":"ok"}` |
+| HTTP em `:5173/api/health/`, pelo proxy Vite | `200 {"status":"ok"}` |
+| HTTP em `:5173/` | Página HTML servida com status 200 |
+| Banco isolado temporariamente parado | API direta e proxy retornaram `503 {"status":"unavailable"}` |
+| Banco isolado iniciado novamente | Proxy voltou a retornar `200 {"status":"ok"}` |
+
+Os testes cobrem identificação e autenticação por e-mail, normalização, hash de senha, e-mail obrigatório, unicidade sem distinção de caixa no PostgreSQL, permissões de superusuário, criação de usuário pelo formulário do admin sem `username`, leitura pública da saúde, erro genérico de banco e rejeição de escrita nesse endpoint.
+
+Os comandos Python usaram `.venv/Scripts/python.exe`, com Python 3.13.18 e as dependências do lock. Para acessar o banco de validação, as variáveis foram ajustadas somente nos processos de teste: host `127.0.0.1`, porta `15432` e banco/usuário `gymtc_validation`. Nenhum banco preexistente foi usado ou alterado. O banco de teste da suíte foi `test_gymtc_validation`.
+
+### Limitações verificadas
+
+- Não havia Docker CLI/Engine disponível no ambiente de execução. Foi baixado apenas o executável oficial de Compose para validar a configuração sem daemon. **Não foram executados `docker compose build` nem `docker compose up`**, portanto os contêineres, os bind mounts e a rede Docker ainda precisam ser verificados em uma máquina com Docker Desktop funcionando.
+- A comunicação real foi verificada com Django e Vite como processos locais e um cluster separado do PostgreSQL **18.0** já disponível na máquina. O Compose fixa PostgreSQL **17.11**; ambos são compatíveis com o Django escolhido, mas a imagem 17.11 não foi executada nesta máquina.
+- O front-end foi compilado com Node **22.21.0** e npm **10.9.4** disponíveis no host. A imagem Docker fixa Node **22.23.4**, da mesma linha e dentro dos requisitos das dependências, mas essa imagem não foi executada.
+- A validação visual foi interrompida pelo Computer Use porque a ferramenta não conseguiu determinar a URL atual do navegador no Windows com confiança. Não houve inspeção visual, teste em viewport móvel ou teste em celular físico. Servir o HTML por HTTP não comprova a renderização no navegador; os estados React de sucesso/falha foram implementados, mas não observados visualmente.
+
+Foram deixadas ferramentas e arquivos de validação apenas em `.local/` e `.venv/`, ambos ignorados pelo Git. O `.env` local foi criado com valores aleatórios e também é ignorado; `.env.example` contém apenas exemplos. Os servidores temporários de validação foram encerrados ao final, preservando os arquivos do cluster isolado. Nenhum serviço PostgreSQL preexistente foi parado.
+
+### Conferência com Docker
+
+Os comandos de inicialização e migração estão no README. Com os serviços em execução, a conferência restante pode ser feita assim:
+
+```powershell
+docker compose ps
+docker compose exec backend python manage.py check --database default
+docker compose exec backend python manage.py makemigrations --check --dry-run
+docker compose exec backend python manage.py test
+docker compose exec frontend npm run build
+curl.exe http://localhost:5173/api/health/
+```
+
+Depois, abrir `http://localhost:5173` no navegador e verificar a página nas larguras de celular. Nenhum comando de remoção de volumes faz parte dessa validação.
