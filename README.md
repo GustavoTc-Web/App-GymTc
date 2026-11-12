@@ -1,8 +1,8 @@
 # GymTC
 
-Aplicação de academia em desenvolvimento, com interface pensada para celular. Já foram implementados cadastro, login por e-mail, edição de nome, logout, catálogo de exercícios e fichas pessoais de treino. A autenticação usa sessões do Django com cookies HttpOnly e proteção CSRF. O catálogo consulta os exercícios reais mantidos pelo Admin. Em **Meus treinos**, cada pessoa cria, consulta, edita, arquiva e reativa suas próprias fichas.
+Aplicação de academia em desenvolvimento, com interface pensada para celular. Já foram implementados cadastro, login por e-mail, edição de nome, logout, catálogo de exercícios, fichas pessoais e registro dos treinos realizados. A autenticação usa sessões do Django com cookies HttpOnly e proteção CSRF. O catálogo consulta os exercícios reais mantidos pelo Admin. Em **Meus treinos**, cada pessoa gerencia suas fichas, inicia uma sessão, registra séries, retoma o progresso salvo e consulta seu histórico de concluídos.
 
-**Estado atual:** o autor corrigiu os erros de importação do antigo rascunho de Workout. O módulo foi completado com autorização nesta etapa e tem uma migração inicial aditiva. As verificações e a suíte completa agora usam todos os aplicativos, incluindo workouts, sem excluir módulos ou silenciar verificações. A limitação antiga está preservada como registro histórico em [docs/validation.md](docs/validation.md).
+**Estado atual:** sessões realizadas têm uma cópia independente da ficha, salvamento no servidor e proteção contra duplicação. A migração aditiva `workouts/0002` preserva as tabelas anteriores. Verificações e testes usam todos os aplicativos, incluindo workouts, sem excluir módulos ou silenciar verificações. Resultados e registros das etapas anteriores estão em [docs/validation.md](docs/validation.md).
 
 ## Requisitos e versões
 
@@ -68,7 +68,7 @@ O `.env` local e os segredos não são versionados. Somente as variáveis necess
 
 ## Atualizar uma instalação existente
 
-Preserve o `.env`, o banco e os volumes. Esta etapa adiciona `workouts/0001_initial.py`, preserva o modelo de usuário e as migrações anteriores e não adiciona dependências. Com o Docker Desktop iniciado, execute na raiz:
+Preserve o `.env`, o banco e os volumes. Esta etapa adiciona `workouts/0002_workoutsession_sessionexercise_sessionset_and_more.py`, preserva os modelos anteriores e não adiciona dependências. Com o Docker Desktop iniciado, execute na raiz:
 
 ```powershell
 docker compose up -d db
@@ -104,7 +104,7 @@ O login inválido retorna `401` com a mesma mensagem para e-mail desconhecido, s
 
 Há limitação básica por IP: **10 tentativas de login/minuto** e **5 de cadastro/hora**, incluindo envios inválidos. O retorno é `429` com `Retry-After`. Usa o cache local em memória de cada processo; reinícios, múltiplos workers e concorrência limitam sua eficácia. Não é proteção suficiente contra ataques. Não se confia em `X-Forwarded-For` (`NUM_PROXIES=0`); atrás do Vite, clientes compartilham o IP do proxy e também a cota. Antes da abertura pública, serão necessários limites na infraestrutura, identificação confiável do IP e armazenamento compartilhado apropriado.
 
-Recuperação de senha e verificação de e-mail **continuam pendentes antes da abertura pública**. As fichas planejadas estão disponíveis; sessões realizadas, cargas, histórico, metas e grupos continuam pendentes.
+Recuperação de senha e verificação de e-mail **continuam pendentes antes da abertura pública**. Fichas, sessões realizadas, cargas por série e histórico simples estão disponíveis. Metas, gráficos e grupos continuam pendentes.
 
 Veja o [roteiro no navegador e no Insomnia](docs/auth-testing.md), com exemplos de JSON, cookies, CSRF e o caminho do nome entre formulário, API e banco.
 
@@ -133,9 +133,19 @@ Em **Meus treinos**, use **Criar treino**, preencha nome e descrição opcional 
 | PUT | `/api/workouts/{id}/` | Salva nome, descrição e lista completa de itens em transação |
 | PATCH | `/api/workouts/{id}/` | Recebe somente `is_active` para arquivar/reativar |
 
-Todos exigem autenticação; escritas exigem CSRF. Fichas de terceiros retornam 404, e IDs de itens de outra ficha são rejeitados. A resposta atual é uma lista sem paginação. Não há botão para iniciar treino nem registro de execução.
+Todos exigem autenticação; escritas exigem CSRF. Fichas de terceiros retornam 404, e IDs de itens de outra ficha são rejeitados. A resposta atual é uma lista sem paginação.
 
 Veja [docs/workouts.md](docs/workouts.md) para o contrato com exemplos, explicações dos modelos/transações e roteiro com duas contas.
+
+## Treinos realizados
+
+Use **Iniciar treino** em uma ficha ativa e não vazia. Só pode haver um treino em andamento por pessoa. O início copia nome da ficha, exercícios, ordem, séries e faixa prevista; editar a ficha ou o catálogo depois não modifica a sessão.
+
+Registre carga externa em kg (inclusive **0**, até três casas decimais), repetições e marque **Série concluída** somente quando realizada. Campos vazios são diferentes de zero e séries apenas preenchidas não contam como concluídas. A convenção atual é carga externa total, somando os halteres usados; não há cálculo de volume nem comparação entre equipamentos.
+
+O progresso é salvo automaticamente após uma pausa de 800 ms e também por **Salvar progresso agora**. A tela distingue alterações pendentes, salvando, salvo e falha, preservando os campos para nova tentativa. Recarregar retoma o que foi confirmado pelo servidor. **Finalizar treino** e **Cancelar treino** pedem confirmação. Finalizar salva a edição mais recente e exige ao menos uma série concluída, sem concluir as outras automaticamente. Cancelar preserva o registro salvo como cancelado e descarta alterações locais ainda não salvas, conforme a confirmação; cancelados não aparecem no histórico de concluídos.
+
+O histórico mostra data, duração e detalhes de todas as séries, inclusive as não realizadas. Conflitos entre abas preservam os campos e pedem uma decisão explícita antes de carregar os valores do servidor. Não há suporte offline; alterações ainda não salvas existem somente na página. O início limita a materialização a 2.000 séries por sessão, sem alterar fichas existentes. Consulte [docs/sessions.md](docs/sessions.md) para API, modelos, caminho React → API → banco e roteiro manual.
 
 ## Comandos do dia a dia
 
@@ -214,7 +224,7 @@ backend/
   config/          configurações, URLs, saúde e entradas WSGI/ASGI
   accounts/        usuário, admin, serializers, endpoints de sessão e testes
   exercises/       catálogo manual, consulta filtrada, metadados e testes
-  workouts/        fichas, itens planejados, API privada, migração e testes
+  workouts/        fichas, sessões, séries, histórico, API privada e testes
   challenges/      módulo reservado para grupos e desafios futuros
 frontend/
   src/             navegação, formulários, cliente HTTP e estilos responsivos
@@ -225,12 +235,13 @@ docs/
   auth-testing.md roteiro manual de autenticação/nomes e caminho dos dados
   catalog.md      integração do catálogo, comandos e roteiro de revisão
   workouts.md     contrato de fichas, modelos/transações e teste com duas contas
+  sessions.md     execução, persistência, concorrência, histórico e teste manual
   cloud-development.md requisitos e comandos para desenvolvimento remoto isolado
 compose.yaml       três serviços e volumes persistentes
 .env.example       nomes das variáveis e valores de exemplo
 ```
 
-`accounts.User`, `exercises.Exercise`, `workouts.Workout` e `workouts.WorkoutExercise` têm modelos e migrações. Workout reaproveita os campos manuais; WorkoutExercise acrescenta os itens planejados. `AUTH_USER_MODEL` já aponta para o usuário por e-mail na primeira migração; `username` não existe. Os grupos de permissões nativos do Django não são os futuros grupos privados do produto.
+`accounts.User`, `exercises.Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSession`, `SessionExercise` e `SessionSet` têm modelos e migrações. Workout reaproveita os campos manuais; WorkoutExercise guarda o planejamento; os três novos modelos guardam execução e cópias históricas. `AUTH_USER_MODEL` já aponta para o usuário por e-mail na primeira migração; `username` não existe. Os grupos de permissões nativos do Django não são os futuros grupos privados do produto.
 
 ## Desenvolvimento, origens e produção
 

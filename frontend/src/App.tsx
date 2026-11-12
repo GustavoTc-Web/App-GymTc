@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import AuthForm from './AuthForm'
 import NameEditor from './NameEditor'
 import ExerciseCatalog from './ExerciseCatalog'
-import Workouts from './Workouts'
+import Training from './Training'
 import { ApiError, getMe, isSessionExpired, postAuth } from './api'
 import type { User } from './api'
 
@@ -81,7 +81,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = `GymTC · ${user ? (page === 'exercicios' ? 'Exercícios' : 'Meus treinos') : page === 'cadastro' ? 'Criar conta' : 'Entrar'}`
-    if (user) pageTitle.current?.focus()
+    if (user && page !== 'exercicios') pageTitle.current?.focus()
   }, [user?.id, page])
 
   useEffect(() => {
@@ -159,7 +159,8 @@ export default function App() {
           {user ? <>
             {sessionWarning && <p className="notice notice--warning" role="status">{sessionWarning}</p>}
             {logoutError && <p className="notice notice--error" role="alert">{logoutError}</p>}
-            {page === 'exercicios' ? <ExerciseCatalog onSessionExpired={expireSession} /> : <section className="workouts" aria-labelledby="workouts-title">
+            {page === 'exercicios' && <ExerciseCatalog onSessionExpired={expireSession} />}
+            <section className="workouts" aria-labelledby="workouts-title" hidden={page === 'exercicios'}>
             <p className="eyebrow">SEU ESPAÇO</p>
             <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
             <h1 id="workouts-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
@@ -167,8 +168,8 @@ export default function App() {
               sessionVersion.current += 1
               setUser(current => current?.id === updatedUser.id ? updatedUser : current)
             }} onSessionExpired={expireSession} />
-            <Workouts disabled={loggingOut} onSessionExpired={expireSession} />
-          </section>}
+            <Training disabled={loggingOut} onSessionExpired={expireSession} />
+          </section>
           </> : <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} onLogin={onLogin}
             onRegistered={email => {
               setInitialEmail(email)
