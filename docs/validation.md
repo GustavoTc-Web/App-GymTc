@@ -1,5 +1,40 @@
 # Registro de validação
 
+## Etapa 7 — grupos musculares e demonstrações
+
+Executada em **13/11/2026**, na branch `feat/exercise-groups-demonstrations`, criada a partir de `feat/workout-session-recording` (`5fccdcaf2e81a0e07d0c1fde788b2cd90542e03f`). O [PR #1](https://github.com/GustavoTc-Web/App-GymTc/pull/1) continuava aberto e não integrado na última conferência. O novo PR depende dele e tem sua branch como base. Não houve merge ou deploy.
+
+| Verificação realmente executada | Resultado |
+| --- | --- |
+| Inspeção de README, arquitetura, catálogo, desenvolvimento cloud, validação e implementação existente | Não há AGENTS.md no checkout; códigos/classificações e fluxos de sessão preservados |
+| Instalações com locks existentes | Python com `--require-hashes`; `npm ci`; nenhuma dependência/lock alterado |
+| `migrate --noinput`, `migrate --check` e `showmigrations exercises workouts` | Nova `exercises/0002` aplicada; migrações de sessões do #1 presentes; nenhuma pendência |
+| `check --database default` e `makemigrations --check --dry-run` | Sem problemas, **0 silenced**, nenhuma alteração pendente |
+| Suíte completa `python manage.py test --noinput` | **123 testes aprovados**, última execução em **24,633 s**; 110 anteriores e 13 novos |
+| Migração transacional sobre dados antigos não vazios | Mesmos IDs e todas as colunas anteriores de usuário, catálogo, ficha, item, sessão concluída, exercício de sessão e série com carga/repetições; campos novos vazios; nenhum exercício extra |
+| `npm run build` | TypeScript e Vite aprovados, 26 módulos |
+| `docker compose config --quiet` | Configuração válida, volume persistente de mídia presente |
+| Build do backend e teste de volume com usuário `app` | Arquivo gravado em `exercise_media`, contêiner removido e arquivo lido por outro contêiner; permissão de escrita/leitura e persistência confirmadas |
+| Chromium/Playwright **1280×900** e **390×844**, fluxo completo real | Agrupamento, filtros, ficha, GIF, vídeo, modal, falhas, sessão e histórico aprovados, sem erros JavaScript |
+| Chromium/Playwright **360×800**, Admin e link direto | HTML rejeitado; link e upload salvos no mesmo ID; player sob demanda, Escape e retorno de foco aprovados |
+| Chromium/Playwright **320/360 px**, revisão adicional de layout | Sem overflow horizontal; ações sem palavras partidas e alvos ≥44 px; screenshots inspecionados |
+| Banco normal remoto de validação após os testes | Usuários, exercícios, fichas, itens, sessões e séries continuam vazios; fixtures restritos aos bancos de teste |
+| `git diff --check` | Sem erros |
+
+Os 13 testes novos em `exercises/test_demonstrations.py` cobrem ausência de mídia, nomes UUID, entrega autenticada/MIME/cache, recusa de escritas/usuário comum no Admin, intervalos HTTP válidos/inválidos, arquivo ausente, validação de links/provedor, esquemas/hosts/HTML não suportados, defesa contra links inválidos inseridos fora do Admin, extensão/MIME/assinatura/tamanho de upload, origem/licença obrigatórias, exclusividade entre arquivo e link, edição no mesmo ID, todos os grupos e subdivisões, mídia atual independente do histórico, exercício inativo ainda associado, referência antiga nula e atualização sobre registros preenchidos. Testes existentes de sessão/CSRF, permissões, concorrência e integridade continuam na suíte completa. As quatro mensagens de falha interna na suíte são as falhas de banco injetadas pelos testes preexistentes de rollback.
+
+Os fluxos de navegador usaram login, cookies/CSRF, API, Django e PostgreSQL reais, em banco exclusivo `gymtc_media_browser`. O banco normal separado foi `gymtc_media_validation`; o Django criou/removeu `test_gymtc_media_validation`. Fixtures do navegador eram exercícios rotulados de teste e padrões de cores GIF/MP4 gerados somente para verificar decodificação/reprodução, sem técnica de exercício, licença de conteúdo real ou associação ao catálogo do notebook. Scripts, logs, padrões e screenshots ficaram em `work/`, ignorado pelo Git. Nenhum fixture foi enviado ao banco normal.
+
+Em cada fluxo completo foram conferidos: nove seções de topo incluindo uma classificação legada desconhecida; 16 exercícios sem omissão; Pernas com cinco subdivisões; Enter/Espaço em `summary`; contagens combinadas com equipamento/busca; nenhum resultado; limpar critérios recolhendo as seções; ausência de solicitações de mídia na listagem; GIF iniciar/parar; vídeo com controles, play e mudança de posição; apenas um modal/player; Tab/Shift+Tab dentro do modal; Escape/botão e devolução do foco; player pausado/desmontado ao fechar; erro HTTP de arquivo ausente e falha de rede nos detalhes; nome/descrição/séries preservados no editor; inclusão/salvamento de exercícios com e sem mídia; carga digitada preservada durante consulta da execução; finalização no histórico. Screenshots de desktop e celular foram capturados e os de celular inspecionados.
+
+O ensaio adicional editou um exercício existente pelo Admin real, rejeitou HTML, salvou um link direto suportado e depois o trocou por upload sem mudar ID/contagem do catálogo. A resposta externa do Wikimedia foi **simulada com o MP4 de cores**, mantendo o restante do fluxo real. Isso verifica o player e o tratamento de um link validado, não disponibilidade, autorização ou reprodução de um vídeo técnico real da fonte.
+
+A revisão identificou que um iframe de outra origem pode reter Escape. A implementação final usa somente links diretos de MP4/WebM do Wikimedia Commons e o player nativo, conforme [a decisão e os limites documentados](exercise-demonstrations.md). YouTube/Vimeo/HTML não são suportados. Nenhuma URL ou licença técnica foi inventada ou associada ao catálogo real.
+
+Os runtimes usados nos contêineres foram Python **3.13.18**, Django **5.2.19**, DRF **3.18.3**, Psycopg **3.3.8**, PostgreSQL **17.11**, Node **22.23.4**, npm **10.9.9** e as dependências dos locks existentes. Para o build do backend no ambiente Cloud foi injetado somente o CA do proxy em um Dockerfile temporário equivalente, sem desativar TLS nem versionar o certificado. Uma tentativa esgotou o disco de 8 GB com camadas VFS; os artefatos de build não usados e o contêiner/imagem temporários do frontend foram removidos, preservando bancos/volumes; a repetição do build e o teste de persistência passaram.
+
+**Limites reais:** sem acesso ao banco/catálogo do notebook ou mídias técnicas autorizadas; aparelho físico, leitor de tela, Safari e Firefox não foram testados. O player de link direto foi testado com resposta de rede simulada; codecs/duração/tamanho remotos e disponibilidade real precisam de revisão com os arquivos escolhidos pelo proprietário. Não há transcodificação ou medição automática de duração. O roteiro de atualização, backup do volume e associação manual no Admin está em [exercise-demonstrations.md](exercise-demonstrations.md). Nenhuma mídia está preenchida no catálogo real. Os serviços temporários de navegador e banco foram encerrados ao término; dados isolados e volumes foram preservados.
+
 ## Etapa 6 — sessões realizadas e histórico
 
 Executada em **12/11/2026**, na branch `feat/workout-session-recording`, com os serviços e PostgreSQL isolados deste ambiente Cloud. O trabalho existente foi preservado. `INSTALLED_APPS` permaneceu completo e nenhuma verificação foi silenciada.

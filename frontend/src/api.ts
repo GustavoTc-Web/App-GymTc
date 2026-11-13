@@ -93,11 +93,15 @@ export type Exercise = {
   muscle_group_label: string
   equipment: string
   equipment_label: string
+  has_demonstration: boolean
 }
 
 export type ExerciseFilters = { search: string; muscle_group: string; equipment: string }
 type Choice = { value: string; label: string }
-export type ExerciseMetadata = { muscle_groups: Choice[]; equipment: Choice[] }
+export type ExerciseMetadata = {
+  muscle_groups: Choice[]; equipment: Choice[]
+  muscle_group_sections: { value: string; label: string; groups: string[] }[]
+}
 
 export function getExercises(filters: ExerciseFilters, signal: AbortSignal) {
   const params = new URLSearchParams()
@@ -163,6 +167,7 @@ export function setWorkoutActive(id: number, active: boolean) {
 
 export type SessionSet = { id: number; position: number; load_kg: string | null; repetitions: number | null; completed: boolean }
 export type SessionExercise = {
+  demonstration_exercise: DemonstrationExercise | null
   id: number; exercise_name: string; muscle_group_label: string; equipment_label: string
   position: number; planned_sets: number; repetitions_min: number; repetitions_max: number; sets: SessionSet[]
 }
@@ -191,4 +196,13 @@ export function getSessionHistory(signal: AbortSignal) {
 }
 export function getWorkoutSession(id: number) {
   return request<WorkoutSession>(`workouts/sessions/${id}/`)
+}
+
+export type DemonstrationExercise = { id: number; name: string; has_demonstration: boolean }
+export type Demonstration = {
+  name: string; kind: 'gif' | 'video'; url: string
+  source: string; license: string; description: string
+}
+export function getExerciseDemonstration(id: number, signal: AbortSignal) {
+  return request<Demonstration>(`exercises/${id}/demonstration/`, { signal })
 }

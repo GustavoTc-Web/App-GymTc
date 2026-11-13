@@ -68,12 +68,13 @@ O `.env` local e os segredos não são versionados. Somente as variáveis necess
 
 ## Atualizar uma instalação existente
 
-Preserve o `.env`, o banco e os volumes. Esta etapa adiciona `workouts/0002_workoutsession_sessionexercise_sessionset_and_more.py`, preserva os modelos anteriores e não adiciona dependências. Com o Docker Desktop iniciado, execute na raiz:
+Preserve o `.env`, o banco e os volumes. Esta etapa adiciona somente `exercises/0002_exercise_demonstration_file_and_more.py`, com campos opcionais de mídia, sem substituir exercícios ou alterar IDs, fichas, sessões e histórico. Ela inclui a etapa de sessões do PR #1, ainda dependente na abertura deste trabalho. Não adiciona dependências. Veja [o guia de atualização e Admin](docs/exercise-demonstrations.md). Com o Docker Desktop iniciado, execute na raiz:
 
 ```powershell
+docker compose build backend frontend
 docker compose up -d db
 docker compose run --rm backend python manage.py migrate
-docker compose up -d --build
+docker compose up -d
 docker compose ps
 ```
 
@@ -110,14 +111,20 @@ Veja o [roteiro no navegador e no Insomnia](docs/auth-testing.md), com exemplos 
 
 ## Catálogo de exercícios
 
-A página **Exercícios** mostra nome, grupo muscular principal e equipamento, usando os rótulos em português retornados pela API. Digite a busca e/ou escolha filtros e pressione **Buscar**. **Limpar busca e filtros** restaura a consulta completa de exercícios ativos. Há estados de carregamento, catálogo vazio, nenhum resultado e falha com **Tentar novamente**. Sessão expirada mantém o redirecionamento para login.
+A página **Exercícios** e o seletor da ficha usam seções expansíveis por grupo, inicialmente recolhidas, com nome e contagem. **Pernas** reúne as subdivisões originais sem reclassificar os registros. Nome, grupo e equipamento usam os metadados da API; o seletor usa linhas compactas. Digite a busca e/ou escolha filtros e pressione **Buscar**. **Limpar busca e filtros** restaura a consulta completa recolhida. Buscar/filtrar abre os grupos com resultados e atualiza suas contagens, preservando a ficha em edição. Há estados de carregamento, catálogo vazio, nenhum resultado e falha com **Tentar novamente**. Sessão expirada mantém o redirecionamento para login.
 
 - `GET /api/exercises/`: listagem autenticada, preservando o formato de lista JSON sem paginação existente. Parâmetros opcionais: `search` (parte do nome, sem distinção de maiúsculas), `muscle_group` e `equipment` (códigos do modelo).
-- `GET /api/exercises/metadata/`: listas `muscle_groups` e `equipment`, com pares `value`/`label` derivados de `Exercise.MuscleGroup.choices` e `Exercise.Equipment.choices`. Não há classificações duplicadas no React.
+- `GET /api/exercises/metadata/`: listas `muscle_groups` e `equipment`, com pares `value`/`label` derivados de `Exercise.MuscleGroup.choices` e `Exercise.Equipment.choices`. A composição visual `muscle_group_sections` reúne membros inferiores em Pernas; não há cópias dos rótulos no React.
 
-Os filtros são combinados no banco antes da etapa de paginação do DRF. A API de catálogo continua somente de leitura para usuários comuns autenticados; manutenção permanece no Django Admin. O modelo, o Admin, o serializer e a migração de Exercise feitos manualmente foram mantidos. Não houve preenchimento automático do catálogo.
+Os filtros são combinados no banco antes da etapa de paginação do DRF. A API de catálogo continua somente de leitura para usuários comuns autenticados; manutenção permanece no Django Admin. A migração inicial e os registros manuais foram preservados. A migração nova acrescenta mídia opcional; não houve preenchimento automático do catálogo nem associação de mídias do notebook.
 
 Consulte [docs/catalog.md](docs/catalog.md) para contrato, comandos e roteiro curto de revisão. O mesmo componente de catálogo, com os mesmos filtros e metadados, permite selecionar exercícios no editor de fichas.
+
+## Demonstrações de execução
+
+No Django Admin, edite um exercício existente para vincular GIF (até 8 MiB), MP4/WebM (até 20 MiB) ou link HTTPS direto de MP4/WebM do Wikimedia Commons. Origem e licença/permissão verificável são obrigatórias quando houver mídia; descrição textual é opcional. **Ver execução** aparece no catálogo, no seletor e no treino somente quando houver demonstração. O modal tem controles, Escape, foco preservado e carrega a mídia sob demanda. Falhas não interrompem ficha ou treino; mídia atual do catálogo não muda histórico.
+
+Arquivos ficam no volume persistente Docker `exercise_media`, montado em `/data/media`, e são servidos por rota autenticada. Preserve e inclua esse volume nos backups junto do banco; nenhum upload deve ir para o Git. Fora do Docker, use `backend/media/` ou `DJANGO_MEDIA_ROOT` persistente. Nenhuma mídia do catálogo real foi preenchida nesta nuvem. Consulte [formatos, decisão de armazenamento, atualização e roteiro manual no Admin](docs/exercise-demonstrations.md).
 
 ## Fichas de treino
 
@@ -236,8 +243,9 @@ docs/
   catalog.md      integração do catálogo, comandos e roteiro de revisão
   workouts.md     contrato de fichas, modelos/transações e teste com duas contas
   sessions.md     execução, persistência, concorrência, histórico e teste manual
+  exercise-demonstrations.md grupos, mídia persistente, atualização e associação no Admin
   cloud-development.md requisitos e comandos para desenvolvimento remoto isolado
-compose.yaml       três serviços e volumes persistentes
+compose.yaml       três serviços e volumes de banco, mídia e dependências
 .env.example       nomes das variáveis e valores de exemplo
 ```
 

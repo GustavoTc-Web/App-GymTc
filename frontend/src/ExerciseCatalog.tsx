@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import ExerciseGroups from './ExerciseGroups'
 import { ApiError, getExerciseMetadata, getExercises, isSessionExpired } from './api'
 import type { Exercise, ExerciseFilters, ExerciseMetadata } from './api'
 
@@ -112,17 +113,8 @@ export default function ExerciseCatalog({ onSessionExpired, onSelect, selectionD
           </div>
           : <>
             <p className="secondary" role="status">{exercises.length} {exercises.length === 1 ? 'exercício encontrado' : 'exercícios encontrados'}</p>
-            <ul className="exercise-list">
-              {exercises.map(exercise => <li key={exercise.id} className="exercise-card">
-                <h2>{exercise.name}</h2>
-                <dl>
-                  <div><dt>Grupo muscular principal</dt><dd>{exercise.muscle_group_label}</dd></div>
-                  <div><dt>Equipamento</dt><dd>{exercise.equipment_label}</dd></div>
-                </dl>
-                {onSelect && <button type="button" className="button button--secondary catalog-add" disabled={selectionDisabled}
-                  onClick={() => onSelect(exercise)} aria-label={`Adicionar ${exercise.name} à ficha`}>Adicionar à ficha</button>}
-              </li>)}
-            </ul>
+            {metadata && <ExerciseGroups key={JSON.stringify([filters, attempt])} exercises={exercises} metadata={metadata}
+              filtered={hasFilters} onSelect={onSelect} selectionDisabled={selectionDisabled} onSessionExpired={onSessionExpired} />}
           </>}
       </div>
     </section>

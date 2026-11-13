@@ -18,7 +18,7 @@ O navegador usa URL relativa. Os nomes `backend` e `db` são resolvidos pelos se
 | Módulo | Responsabilidade | Implementado agora |
 | --- | --- | --- |
 | `accounts` | Identidade, usuários e autenticação web | Usuário existente, admin, endpoints de sessão, serializers e testes |
-| `exercises` | Catálogo de exercícios e equipamentos | Modelo, Admin, serializer e migração manuais; listagem filtrada, metadados e tela protegida |
+| `exercises` | Catálogo e demonstrações atuais | Grupos visuais via metadados, mídia opcional no Admin, volume persistente e entrega autenticada sob demanda |
 | `workouts` | Fichas, execução e histórico privados | Workout, WorkoutExercise, WorkoutSession, SessionExercise, SessionSet; API, editor, registro e histórico |
 | `challenges` | Futuros grupos, participação e desafios | Somente o módulo registrado |
 
@@ -154,3 +154,7 @@ Se um desafio precisar de dados pessoais, criar uma concessão explícita e revo
 6. PWA instalável e decisões de cache/sincronização em etapa própria, sem presumir suporte offline.
 
 Não estão implementados gráficos, pontuação, grupos, IA, notificações, funcionamento offline ou deploy público. A preparação para produção está descrita no README; o Compose atual é exclusivamente de desenvolvimento.
+
+## Demonstrações do catálogo
+
+`Exercise` guarda um arquivo ou link suportado, origem, licença/permissão e descrição. `exercises/0002` é aditiva; não altera as tabelas de planejamento/execução. Arquivos residem no volume `exercise_media`, fora da camada do contêiner, com entrega por sessão/HTTP Range. A referência `demonstration_exercise` nas respostas de sessão consulta a origem atual com `select_related`; os snapshots históricos permanecem independentes e a origem ausente retorna `null`. O React compartilha grupos e um único modal sem pré-carregar players. Veja [contrato, validação, decisão de armazenamento e limites](exercise-demonstrations.md).

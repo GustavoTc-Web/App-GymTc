@@ -89,13 +89,14 @@ class ExerciseCatalogTests(TestCase):
             "muscle_group_label": "Quadríceps",
             "equipment": "machine",
             "equipment_label": "Máquina",
+            "has_demonstration": False,
         }])
 
     def test_metadata_comes_from_all_model_choices(self):
         response = self.client.get(reverse("exercise-metadata"))
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(set(data), {"muscle_groups", "equipment"})
+        self.assertEqual(set(data), {"muscle_groups", "equipment", "muscle_group_sections"})
         self.assertEqual({(option["value"], option["label"]) for option in data["muscle_groups"]}, set(Exercise.MuscleGroup.choices))
         self.assertEqual({(option["value"], option["label"]) for option in data["equipment"]}, set(Exercise.Equipment.choices))
         self.assertIn({"value": "chest", "label": "Peito"}, data["muscle_groups"])

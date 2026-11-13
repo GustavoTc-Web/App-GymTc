@@ -96,3 +96,7 @@ Use duas contas em perfis separados e o mesmo host, por exemplo <http://localhos
 7. Na conta B, confirme que não há ficha/sessão/histórico de A. Usando os cookies de B, tente GET/PUT/POST no ID da sessão de A: 404. Envie na própria sessão de B um ID de série de A: 400, sem gravação. Faça o mesmo entre duas sessões de B.
 8. Na API, retire `X-CSRFToken` de cada escrita: 403, sem alteração. Teste com origem indevida. Sem cookie de sessão, leituras/escritas com CSRF válido devem retornar 403 `not_authenticated`.
 9. Confira teclado, labels, foco visível, botões de pelo menos 48 px e ausência de rolagem horizontal. Navegar para **Exercícios** e voltar deve conservar os campos da sessão aberta.
+
+## Demonstrações atuais (13/11/2026)
+
+Cada exercício de sessão acrescenta `demonstration_exercise` (ID, nome atual e `has_demonstration`) ou `null` quando a origem estiver ausente. O botão de execução consulta conteúdo atual do catálogo, sem copiar mídia para o histórico e sem alterar cargas, prescrição ou snapshots. As respostas com `source_exercise` nulo continuam utilizáveis. Consulte [demonstrações e preservação histórica](exercise-demonstrations.md).

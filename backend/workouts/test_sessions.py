@@ -231,11 +231,16 @@ class SessionAPITests(TestCase):
         self.write("patch", reverse("workouts:detail", args=[self.workout.pk]), {"is_active": False})
         self.exercise.name, self.exercise.equipment, self.exercise.is_active = "Nome novo", "machine", False
         self.exercise.save()
-        self.assertEqual(self.client.get(self.detail(session)).json(), ended)
+        current = self.client.get(self.detail(session)).json()
+        self.assertEqual(current["exercises"][0]["demonstration_exercise"]["name"], "Nome novo")
+        # Catalog media is live; the historical fields remain independent.
+        current["exercises"][0]["demonstration_exercise"] = ended["exercises"][0]["demonstration_exercise"]
+        self.assertEqual(current, ended)
         self.workout.delete()
         self.foreign.items.all().delete()
         self.exercise.delete()
         expected = {**ended, "source_workout": None}
+        expected["exercises"][0]["demonstration_exercise"] = None
         self.assertEqual(self.client.get(self.detail(session)).json(), expected)
         self.assertEqual(len(self.client.get(self.list_url).json()), 1)
 
