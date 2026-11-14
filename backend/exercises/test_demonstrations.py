@@ -47,6 +47,7 @@ class DemonstrationTests(TestCase):
 
     def attach(self):
         self.exercise.demonstration_file = gif()
+        self.exercise.media_review_status = Exercise.MediaReviewStatus.AUTHORIZED
         self.exercise.media_source = "Fixture isolado, sem técnica de exercício"
         self.exercise.media_license = "Criado somente para testes"
         self.exercise.execution_description = "Descrição textual de teste."
@@ -109,6 +110,7 @@ class DemonstrationTests(TestCase):
         for link in (TEST_LINK, TEST_LINK.replace(".webm", ".mp4")):
             self.assertEqual(supported_video(link), {"url": link})
         self.exercise.demonstration_url = TEST_LINK
+        self.exercise.media_review_status = Exercise.MediaReviewStatus.AUTHORIZED
         self.exercise.media_source, self.exercise.media_license = "Fixture", "Somente teste"
         self.exercise.full_clean()
         self.exercise.save()
@@ -131,7 +133,10 @@ class DemonstrationTests(TestCase):
                 supported_video(link)
 
     def test_invalid_link_inserted_outside_admin_never_reaches_frontend(self):
-        Exercise.objects.filter(pk=self.exercise.pk).update(demonstration_url="javascript:alert(1)")
+        Exercise.objects.filter(pk=self.exercise.pk).update(
+            demonstration_url="javascript:alert(1)", media_review_status=Exercise.MediaReviewStatus.AUTHORIZED,
+            media_source="Fixture", media_license="Somente testes",
+        )
         self.assertEqual(self.client.get(self.detail_url).status_code, 404)
 
     def test_file_type_signature_and_size_validation(self):
@@ -156,7 +161,8 @@ class DemonstrationTests(TestCase):
         self.assertNotIn("..", demonstration_upload_to(None, "../../test.gif"))
 
     def test_admin_validates_metadata_exclusivity_and_retains_existing_id(self):
-        values = {"name": self.exercise.name, "muscle_group": "quadriceps", "equipment": "machine", "is_active": True}
+        values = {"name": self.exercise.name, "muscle_group": "quadriceps", "equipment": "machine", "is_active": True,
+                  "media_review_status": Exercise.MediaReviewStatus.AUTHORIZED}
         form = ExerciseAdminForm(values, {"demonstration_file": gif()}, instance=self.exercise)
         self.assertFalse(form.is_valid())
         self.assertIn("media_source", form.errors)

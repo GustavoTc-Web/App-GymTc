@@ -5,6 +5,10 @@ from .media import demonstration_upload_to, validate_demonstration_file, validat
 
 
 class Exercise(models.Model):
+    class MediaReviewStatus(models.TextChoices):
+        PENDING = "pending", "Permissão pendente"
+        AUTHORIZED = "authorized", "Uso autorizado"
+
     class MuscleGroup(models.TextChoices):
         CHEST = "chest", "Peito"
         BACK = "back", "Costas"
@@ -41,6 +45,11 @@ class Exercise(models.Model):
         choices=Equipment.choices,
     )
     is_active = models.BooleanField("ativo", default=True)
+    media_review_status = models.CharField(
+        "revisão da permissão", max_length=10, choices=MediaReviewStatus.choices,
+        default=MediaReviewStatus.PENDING,
+        help_text="Pendente: rascunho só no Admin. Autorize apenas após verificar a permissão de uso.",
+    )
     demonstration_file = models.FileField(
         "arquivo de demonstração", upload_to=demonstration_upload_to, blank=True,
         validators=[validate_demonstration_file],
@@ -50,21 +59,28 @@ class Exercise(models.Model):
         "link de vídeo", blank=True, max_length=500, validators=[validate_demonstration_url],
         help_text="Somente link HTTPS direto de MP4/WebM do Wikimedia Commons (upload.wikimedia.org); não cole páginas ou HTML.",
     )
-    media_source = models.CharField("origem/autoria da mídia", max_length=500, blank=True)
+    media_source = models.CharField("origem/autoria da mídia", max_length=500, blank=True,
+        help_text="Autor e fonte da mídia. Obrigatório para autorizar o uso.")
     media_license = models.CharField("licença ou permissão de uso", max_length=500, blank=True,
-        help_text="Registre a licença verificável ou a autorização e onde consultá-la; não presuma permissão.")
-    execution_description = models.TextField("descrição textual da execução", max_length=5000, blank=True)
+        help_text="Licença ou autorização e onde verificá-la. Obrigatório para autorizar; a conferência é sua responsabilidade.")
+    execution_description = models.TextField("descrição textual da execução", max_length=5000, blank=True,
+        help_text="Texto opcional para acompanhar a demonstração.")
 
     @property
     def has_demonstration(self):
-        return bool(self.demonstration_file or self.demonstration_url)
+        # Também falha de forma fechada se alguém ignorar full_clean()/Admin.
+        return bool(
+            self.media_review_status == self.MediaReviewStatus.AUTHORIZED
+            and (self.demonstration_file or self.demonstration_url)
+            and self.media_source.strip() and self.media_license.strip()
+        )
 
     def clean(self):
         super().clean()
         errors = {}
         if self.demonstration_file and self.demonstration_url:
             errors["demonstration_url"] = "Escolha somente arquivo ou link. Limpe o anterior para trocar."
-        if self.has_demonstration:
+        if self.media_review_status == self.MediaReviewStatus.AUTHORIZED:
             for field in ("media_source", "media_license"):
                 if not getattr(self, field).strip():
                     errors[field] = "Informe a origem e a licença/permissão verificável da mídia."

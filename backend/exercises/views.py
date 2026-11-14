@@ -1,8 +1,3 @@
-import re
-from pathlib import Path
-
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -14,7 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .media import FILE_TYPES, supported_video
+from .delivery import demonstration_details, demonstration_file_response
 from .models import Exercise
 from .serializers import ExerciseSerializer
 
@@ -75,36 +70,7 @@ class ExerciseDemonstrationView(APIView):
         exercise = get_object_or_404(Exercise, pk=pk)
         if not exercise.has_demonstration:
             raise NotFound("Este exercício ainda não tem demonstração.")
-        result = {
-            "name": exercise.name,
-            "source": exercise.media_source,
-            "license": exercise.media_license,
-            "description": exercise.execution_description,
-        }
-        if exercise.demonstration_file:
-            suffix = Path(exercise.demonstration_file.name).suffix.lower()
-            if suffix not in FILE_TYPES:
-                raise NotFound("Formato de demonstração indisponível.")
-            result.update(kind="gif" if suffix == ".gif" else "video",
-                          url=reverse("exercise-media", args=[exercise.pk]))
-        else:
-            try:
-                result.update(kind="video", **supported_video(exercise.demonstration_url))
-            except DjangoValidationError:
-                raise NotFound("O link da demonstração não está disponível.")
-        return Response(result)
-
-
-def file_chunks(stream, remaining):
-    try:
-        while remaining > 0:
-            chunk = stream.read(min(64 * 1024, remaining))
-            if not chunk:
-                break
-            remaining -= len(chunk)
-            yield chunk
-    finally:
-        stream.close()
+        return Response(demonstration_details(exercise, reverse("exercise-media", args=[exercise.pk])))
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -113,40 +79,7 @@ class ExerciseMediaView(APIView):
 
     def get(self, request, pk):
         exercise = get_object_or_404(Exercise, pk=pk)
-        field = exercise.demonstration_file
-        suffix = Path(field.name).suffix.lower() if field else ""
-        if suffix not in FILE_TYPES:
+        # Validar a revisão ANTES de abrir o arquivo ou processar Range/HEAD.
+        if not exercise.has_demonstration:
             raise NotFound("Demonstração indisponível.")
-        try:
-            size = field.size
-            stream = field.open("rb")
-        except OSError:
-            raise NotFound("O arquivo de demonstração não foi encontrado.")
-        range_header = request.headers.get("Range")
-        if range_header:
-            match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header)
-            try:
-                if not match or not any(match.groups()):
-                    raise ValueError
-                first, last = match.groups()
-                start = int(first) if first else max(0, size - int(last))
-                end = min(int(last), size - 1) if first and last else size - 1
-                if start > end or start >= size or start < 0:
-                    raise ValueError
-            except ValueError:
-                stream.close()
-                response = HttpResponse(status=416)
-                response["Content-Range"] = f"bytes */{size}"
-            else:
-                stream.seek(start)
-                response = StreamingHttpResponse(file_chunks(stream, end - start + 1), status=206,
-                                                 content_type=FILE_TYPES[suffix])
-                response["Content-Range"] = f"bytes {start}-{end}/{size}"
-                response["Content-Length"] = end - start + 1
-                response._resource_closers.append(stream.close)
-        else:
-            response = FileResponse(stream, content_type=FILE_TYPES[suffix])
-        response["Accept-Ranges"] = "bytes"
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
-        return response
+        return demonstration_file_response(request, exercise)

@@ -2,11 +2,20 @@
 
 ## Base e preservação de dados
 
-Esta entrega parte de `feat/workout-session-recording`, commit `5fccdcaf2e81a0e07d0c1fde788b2cd90542e03f`. Na conferência de 13/11/2026, o [PR #1](https://github.com/GustavoTc-Web/App-GymTc/pull/1) estava **aberto, não integrado**. O PR desta entrega tem essa branch como base para mostrar somente a alteração incremental; depende do #1. Depois da integração do #1, a base deverá ser ajustada para `main` e as verificações repetidas. Esta tarefa não faz merge nem deploy.
+O agrupamento e as demonstrações foram introduzidos pelo [PR #2](https://github.com/GustavoTc-Web/App-GymTc/pull/2), dependente do [#1](https://github.com/GustavoTc-Web/App-GymTc/pull/1). A revisão de permissões de **14/11/2026** usa `feat/demonstration-permission-review`, criada sobre a versão mais recente `feat/last-exercise-performance`, commit `fec50bffb5fb37e6c01457268501e43016b72d30`, que também contém o [PR #3](https://github.com/GustavoTc-Web/App-GymTc/pull/3) e a correção de foco. Os três PRs ainda estavam abertos na conferência. O novo PR tem a branch do #3 como base: ordem **#1 → #2 → #3 → revisão de permissões**. Após integrar as bases, ajuste a base do PR remanescente e repita as verificações. Não houve merge nem deploy.
 
-O banco do notebook não está disponível neste ambiente. **Nenhum exercício local recebeu mídia**, nenhum catálogo foi importado/substituído e não houve criação de exercícios no banco normal. Conteúdo sintético existe somente nos bancos separados dos testes.
+Nenhum catálogo foi importado/substituído nem recebeu mídias de teste. Os testes usam banco e arquivos temporários separados. A migração de revisão foi aplicada ao Compose local depois de comparar as colunas existentes e o conteúdo de mídia antes/depois; os resultados estão em `validation.md`.
 
-A única migração nova é `exercises/0002_exercise_demonstration_file_and_more.py`: acrescenta cinco campos opcionais com valores inicialmente vazios. Não há migração de dados, troca de IDs, reclassificação, recriação de tabelas antigas nem alteração de fichas, sessões ou séries. A migração de sessões do #1 também é necessária para quem vier de `main`.
+As demonstrações usam os cinco campos opcionais de `exercises/0002`. A revisão acrescenta `exercises/0003_exercise_media_review_status_and_more.py`: novo status, com padrão **Permissão pendente**, e textos de ajuda. **Todos os registros anteriores recebem pending, inclusive mídias com origem e licença preenchidas.** Não há inferência de autorização, cópia/renomeação/remoção de arquivos ou alteração dos campos anteriores. Os créditos preenchidos são preservados para revisão manual; os botões de demonstração desaparecem até autorização explícita. Exercícios sem mídia também começam pendentes, sem mudar sua disponibilidade para treinos.
+
+## Revisão da permissão no Admin
+
+- **Permissão pendente:** padrão inicial. Permite salvar arquivo ou link com origem/licença vazias para organizar. Continua validando formato, extensão, tamanho, assinatura, MIME, provedor e exclusividade entre arquivo/link. A mídia é um rascunho e não é publicada no app.
+- **Uso autorizado:** exige origem/autoria e licença/permissão não vazias, incluindo referência para conferência. **O administrador é responsável por verificar** a correspondência do exercício, a fonte e a autorização. O sistema valida o preenchimento; não verifica juridicamente a permissão e não deduz autorização de um link público.
+- Ao substituir uma mídia, o administrador deve revisar novamente a permissão e selecionar **Permissão pendente** enquanto não tiver confirmado a nova. Status e créditos são campos explícitos, não um resultado automático de análise de arquivo.
+- A listagem mostra **Revisão da permissão** e **Mídia cadastrada**, com filtro por status. O segundo indica presença de arquivo/link, inclusive pendentes; não significa uso autorizado.
+- Depois de salvar, **Visualizar mídia salva no Admin** abre uma página de prévia com player nativo/ GIF, status e créditos, sem exigir créditos para pendentes. O link de arquivo atual também usa a rota administrativa. A prévia permite somente GET/HEAD e exige usuário ativo/staff com permissão de visualizar ou alterar o exercício; não basta `is_staff`.
+- A consulta comum nunca ganha exceção por ser staff: pendentes só são acessíveis nas rotas administrativas protegidas. Marcar como pendente novamente bloqueia novas requisições no app, inclusive por URLs anteriores; não apaga o arquivo ou o histórico. O bloqueio vale para a entrega do app, não para cópias já obtidas ou para URLs públicas no provedor externo.
 
 ## Organização e uso
 
@@ -22,7 +31,11 @@ Escolha: `FileField` no filesystem com **volume nomeado `exercise_media`**, mont
 
 O banco guarda somente o caminho relativo do arquivo. Os nomes são UUIDs e não usam o nome do exercício nem caminhos fornecidos no upload. `backend/media/` é ignorado pelo Git e pelo contexto de build. Não versione arquivos nem copie volumes do notebook para esta nuvem.
 
-A entrega usa `/api/exercises/{id}/media/`, com autenticação por sessão, MIME explícito, `nosniff`, sem cache e suporte a um intervalo de bytes (HTTP 206/416) para controles de vídeo. Não há rota pública `/media/`, exposição direta de `MEDIA_ROOT` ou necessidade de proxy adicional no Vite. As permissões do catálogo continuam: leitura para autenticados e manutenção somente no Admin com suas permissões e CSRF. Exercícios inativos usados em fichas/sessões continuam podendo ter sua demonstração consultada por usuários autenticados.
+A entrega comum usa `/api/exercises/{id}/media/`, com autenticação por sessão, MIME explícito, `nosniff`, sem cache e suporte a um intervalo de bytes (HTTP 206/416). Tanto essa rota quanto `/api/exercises/{id}/demonstration/` verificam `has_demonstration`: só é verdadeiro com **Uso autorizado**, mídia e créditos preenchidos. Pendentes retornam **404 antes de abrir o arquivo**, inclusive em HEAD e Range. O catálogo, fichas e sessões retornam `has_demonstration=false`, sem URLs/créditos/status do rascunho. O exercício continua disponível para treino.
+
+As rotas `/admin/exercises/exercise/{id}/demonstration-preview/` e `.../demonstration-preview/media/` têm autenticação/permissão do Admin e respostas sem cache. Reaproveitam `exercises/delivery.py` para os mesmos MIME/Range/fechamento de stream, sem relaxar a entrega comum. O player externo é permitido somente para o provedor já validado; a prévia envia `Referrer-Policy: no-referrer`.
+
+Não há `static(...MEDIA_ROOT...)`, rota pública `/media/` ou alias para arquivos de mídia em `config/urls.py`. O Vite só encaminha `/api/` ao Django e não monta `exercise_media`; não há pasta pública contendo essas mídias no frontend. No Compose, somente o backend monta o volume. Caminhos arbitrários no Vite podem devolver o HTML da SPA com status 200; isso não significa entrega de arquivo. **Não adicione alias público, cópia para frontend/public, bucket público ou rota estática para MEDIA_ROOT**, pois isso contornaria a revisão. As permissões do catálogo continuam: leitura para autenticados e manutenção pelo Admin com CSRF. Demonstrações autorizadas de exercícios inativos vinculados continuam acessíveis.
 
 **Backup:** salve o PostgreSQL e o conteúdo do volume `exercise_media` juntos; restaure ambos mantendo os caminhos relativos. O nome concreto do volume depende do nome do projeto Compose (normalmente `gymtc_exercise_media`). Preserve esse nome e os volumes existentes ao atualizar. `docker compose down` sem remoção de volumes preserva banco e arquivos. Não use remoção de volumes como atualização. Restaurar só o banco não restaura os arquivos.
 
@@ -42,11 +55,11 @@ Escolha **um arquivo ou um link**, ambos opcionais:
 - O servidor não baixa links remotos. O navegador usa o mesmo player nativo para o link direto, com controles e sem autoplay. Tipos/tamanhos de uploads são validados localmente; tamanho e codecs do arquivo remoto não são inspecionados previamente pelo servidor. Falhas do provedor/arquivo permanecem recuperáveis. A conexão externa só ocorre quando a reprodução é solicitada.
 - YouTube/Vimeo e outros players em iframe não são aceitos nesta entrega. A revisão de teclado confirmou que documentos de outra origem podem reter Escape, impedindo o fechamento consistente pelo app. Links diretos de um provedor explícito permitem controles nativos e foco sob controle da aplicação, sem scripts/HTML de terceiros. A licença de cada arquivo do Commons ainda precisa ser verificada; o provedor não estabelece, por si só, correspondência ou permissão para o exercício.
 
-**Origem/autoria** e **Licença ou permissão de uso** são obrigatórias quando houver mídia. Guardam texto com referência verificável, não uma permissão presumida pelo aplicativo. A descrição textual da execução é opcional (até 5.000 caracteres), tratada como texto, sem HTML. Informar somente descrição não cria um botão de demonstração.
+**Origem/autoria** e **Licença ou permissão de uso** são obrigatórias para marcar **Uso autorizado**; pendentes podem deixar esses campos vazios. Guardam texto com referência verificável, não uma permissão presumida pelo aplicativo. A descrição textual da execução é opcional (até 5.000 caracteres), tratada como texto, sem HTML. Informar somente descrição ou preencher créditos não cria autorização nem botão de demonstração.
 
 ## Modal e histórico
 
-O catálogo, o seletor e o treino só mostram **Ver execução** quando `has_demonstration` for verdadeiro. Há um único modal/player na aplicação, renderizado fora de formulários e painéis ocultos. Usa `dialog.showModal`, título acessível, botões de fechar, Escape, ciclo de Tab/Shift+Tab e devolução do foco ao acionador. Vídeos usam controles nativos e `playsInline`, sem autoplay. GIF tem **Reproduzir GIF** e **Parar GIF**; parar remove a imagem, e reproduzir reinicia. Ao fechar, o vídeo é pausado e o player/imagem é removido.
+O catálogo, o seletor e o treino só mostram **Ver execução** quando `has_demonstration` for verdadeiro, que agora inclui autorização explícita. O bloqueio também é aplicado no servidor: esconder o botão não é a proteção. Há um único modal/player na aplicação, renderizado fora de formulários e painéis ocultos. Usa `dialog.showModal`, título acessível, botões de fechar, Escape, ciclo de Tab/Shift+Tab e devolução do foco ao acionador. Vídeos usam controles nativos e `playsInline`, sem autoplay. GIF tem **Reproduzir GIF** e **Parar GIF**; parar remove a imagem, e reproduzir reinicia. Ao fechar, o vídeo é pausado e o player/imagem é removido.
 
 A lista não inclui URLs de mídia. Os detalhes e a mídia só são solicitados após abrir a demonstração; o vídeo usa `preload=none` e o GIF só carrega após **Reproduzir GIF**. Não há players ou animações técnicas pré-carregados na listagem. Falhas de detalhes/arquivo mostram mensagem e permitem fechar e seguir; texto e créditos permanecem disponíveis quando os detalhes chegaram.
 
@@ -54,7 +67,7 @@ Sessões têm uma referência somente de leitura `demonstration_exercise` com ID
 
 ## Atualizar no notebook
 
-Faça backup do banco existente antes de aplicar migrações. Preserve `.env`, nome do projeto Compose e volumes. Use a branch desta entrega (que já contém o trabalho do #1) ou a versão integrada posteriormente, conforme o estado dos PRs. Na raiz:
+Faça backup do banco e das mídias existentes. Preserve `.env`, nome do projeto Compose e volumes. Use `feat/demonstration-permission-review` ou a versão integrada posteriormente, conforme o estado dos PRs. Na raiz:
 
 ```powershell
 docker compose build backend frontend
@@ -68,16 +81,16 @@ docker compose exec backend python manage.py migrate --check
 docker compose exec backend python manage.py showmigrations exercises workouts
 ```
 
-Aplique migrações, não recrie o banco, não importe fixtures, não use `flush`, não substitua catálogo e não use `--fake`. Migrações aplicadas anteriormente são reconhecidas normalmente. Confirme os mesmos exercícios/IDs, fichas e histórico antes de começar a associar mídia. Esta tarefa verificou atualização com dados antigos isolados; não teve acesso ao banco real do notebook.
+Aplique migrações, não recrie o banco, não importe fixtures, não use `flush`, não substitua catálogo e não use `--fake`. Migrações aplicadas anteriormente são reconhecidas normalmente. Confirme os mesmos exercícios/IDs, arquivos, fichas e histórico. Após `0003`, filtre pendentes no Admin e revise cada mídia antes de autorizar: não execute atualização em lote baseada só em créditos preenchidos.
 
 ## Roteiro manual no Django Admin
 
 1. Entre em `http://localhost:8000/admin/` com uma conta que tenha permissão de alterar exercícios. Abra **Exercícios** e **edite um registro existente**; não crie outro para acrescentar a mídia.
 2. Confira nome, equipamento e grupo muscular originais. Escolha um vídeo/GIF que corresponda exatamente ao exercício e ao equipamento. A presença de um link público, isoladamente, não comprova autorização de uso.
-3. Em **Demonstração (opcional)**, envie o arquivo ou informe um link suportado. Não preencha ambos. Para trocar arquivo por link, marque **Limpar arquivo**; para trocar link por arquivo, apague o link anterior.
-4. Informe a autoria/origem real e a licença/permissão verificável (incluindo onde consultá-la). Obtenha a autorização quando necessária. Acrescente uma descrição textual revisada, se disponível. Não invente dados de atribuição.
-5. Salve o registro e confira que seu ID permaneceu igual. Pelo app, teste **Ver execução**, controles de reprodução, fechamento e o fluxo de adicionar à ficha. Confira também durante uma sessão de treino.
-6. Teste em celular e desktop. Para remoção, limpe arquivo/link e salve: o exercício continua funcionando, com a mesma ficha/histórico e sem o botão. Uma mídia ausente no disco gera erro recuperável, não exige remover o exercício.
+3. Selecione **Permissão pendente**, envie um arquivo ou informe um link suportado, sem origem/licença, e salve. Não preencha arquivo e link juntos. Para trocar arquivo por link, marque **Limpar arquivo**; para trocar link por arquivo, apague o link anterior.
+4. Abra a prévia administrativa e confirme status/player. Na listagem, filtre pendentes. Em outra janela/perfil, entre no app com usuário comum: o exercício deve continuar listado, sem botão de execução. Tente diretamente `/api/exercises/{id}/demonstration/` e `/api/exercises/{id}/media/`: 404, inclusive para arquivo já enviado. A URL da prévia administrativa também não pode entregar o rascunho a esse usuário.
+5. Tente salvar **Uso autorizado** sem créditos: deve haver erro. Depois de verificar realmente a permissão, informe origem e licença/permissão, selecione autorizado e salve. Confira o mesmo ID e arquivo; o app deve liberar a demonstração. Volte para pendente e confirme o bloqueio das URLs antigas, sem remover o arquivo. Não invente atribuições para passar na validação.
+6. Confira ficheiros, fichas, sessão e histórico preservados. Repita com link e upload. Teste em celular/desktop quando disponível. Para remoção, limpe arquivo/link e salve: isso não apaga automaticamente o arquivo físico antigo. Arquivo ausente no disco gera erro recuperável, sem exigir apagar o exercício.
 
 **Conteúdo pendente:** o proprietário precisa fornecer/selecionar mídias exatas e autorizadas para seu catálogo real, com origem, licença/permissão e eventual texto técnico revisado. Não houve fonte verificada que permitisse preparar uma proposta de associação exata sem acesso ao catálogo do notebook. Não foram inventadas associações, URLs ou licenças, nem usadas animações geradas por IA como demonstrações. Padrões de cores/samples e links sintéticos usados nos testes não são conteúdo técnico e não foram associados a registros normais.
 
@@ -95,4 +108,4 @@ docker compose exec frontend npm run build
 docker compose config --quiet
 ```
 
-Os testes de backend criam somente banco/arquivos temporários isolados. O teste transacional reaplica `exercises/0002` sobre registros antigos preenchidos e compara todas as colunas anteriores de usuários, catálogo, ficha, item, sessão, exercício da sessão e série com carga concluída. A validação realmente executada e seus limites estão em [validation.md](validation.md).
+Os testes criam somente banco/arquivos temporários isolados. Os testes transacionais reaplicam as migrações sobre registros antigos preenchidos, incluindo arquivo e link com créditos: com `0003`, todos ficam pendentes, com colunas anteriores e bytes preservados. As validações existentes de formato, tamanho, links e Range permanecem cobertas. Resultados reais e limites estão em [validation.md](validation.md).

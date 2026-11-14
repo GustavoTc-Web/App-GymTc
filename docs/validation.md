@@ -1,5 +1,32 @@
 # Registro de validação
 
+## Etapa 9 — revisão de permissão e rascunhos de demonstração
+
+Executada em **14/11/2026**, na branch `feat/demonstration-permission-review`, criada sobre `origin/feat/last-exercise-performance` em `fec50bffb5fb37e6c01457268501e43016b72d30`. Os PRs #1/#2/#3 estavam abertos; o novo PR usa a branch do #3 como base. A dependência incremental e a atualização no notebook estão em [exercise-demonstrations.md](exercise-demonstrations.md). Instruções/documentação/código foram inspecionados antes das alterações; não há AGENTS.md no checkout.
+
+| Verificação efetivamente executada | Resultado |
+| --- | --- |
+| `test exercises.test_media_review exercises.test_demonstrations` | **28 testes aprovados** (15 novos, 13 anteriores) em banco/arquivos temporários isolados |
+| Suíte completa `python manage.py test --verbosity 1`, todos os aplicativos | **156 testes aprovados em 24,116 s**; nenhum módulo excluído |
+| `check --database default` e `makemigrations --check --dry-run` | Nenhum problema, **0 silenced**, nenhuma mudança sem migração |
+| `npm run build` no host | TypeScript/Vite aprovados, 27 módulos; frontend e identidade visual sem alterações |
+| `docker compose config --quiet`, revisão de urls/settings/Vite/Dockerfile e mounts reais | Configuração válida; volume `gymtc_exercise_media` montado em `/data/media` somente no backend; sem rota pública MEDIA_ROOT/static ou pasta de mídias no frontend |
+| Plano, aplicação e estado de migrações | Somente `exercises/0003` pendente; aplicada; `migrate --check` passou e showmigrations confirmou todas aplicadas |
+| Preservação antes/depois no Compose local | Contagens e hashes de **todas as colunas antigas** de usuário, catálogo, ficha, item, sessão, exercício de sessão, série e sessão de autenticação idênticos; arquivos de mídia também preservados |
+| Novo status na atualização local | 56 exercícios anteriores continuam com os mesmos IDs/valores e receberam `pending`; nenhum foi autorizado automaticamente |
+| Sondagens HTTP de caminhos públicos inexistentes no Django/Vite | Django retornou 404; Vite retornou HTML da SPA com 200, sem mídia; não são testes de arquivo existente |
+| Admin e acesso a uploads reais nos testes isolados | POST com CSRF salva pendentes; HTML de prévia, bytes e Range acessíveis somente a staff com permissão; API comum bloqueia pendentes antes de abrir arquivo |
+
+Os 15 testes novos em `exercises/test_media_review.py` cobrem upload/link pendente sem créditos, gravação no mesmo exercício, prévia HTML/GIF/link, permissão de visualizar/alterar, recusa a usuário comum/anônimo/staff sem permissão, falta de créditos e espaços ao autorizar, créditos preenchidos sem autorização automática, autorização explícita, revogação para pendente sem apagar mídia ou histórico, URL insegura, escape de texto, widget privado, listagem/filtro/status, CSRF real, ausência de rota pública mesmo com DEBUG=True, bloqueio de GET/HEAD/Range e defesa se a validação for ignorada fora do Admin. O teste do acesso direto substitui `FieldFile.open` por uma falha: nenhum rascunho é aberto pela API, inclusive para staff. Usuários administrativos usam a rota dedicada de prévia.
+
+O novo teste transacional parte de `exercises/0002` com arquivo GIF realmente gravado, link e créditos já preenchidos, além de usuário/ficha/item/sessão concluída/série com carga. Reaplica a migração, confirma que **todos** ficaram pendentes e compara todas as colunas anteriores e os bytes do GIF. A migração não lê campos para inferir autorização; o default pending se aplica também a registros sem mídia. Nenhum arquivo foi movido ou apagado. Os testes existentes de formatos/tamanhos/MIME/assinatura/links/exclusividade/Range foram mantidos; fixtures antes publicáveis passaram a declarar autorização explicitamente.
+
+O banco normal não recebeu fixtures, usuários ou mídias de teste. Na conferência real havia **1 usuário, 56 exercícios, 1 ficha, 1 item, 1 sessão, 1 exercício de sessão, 2 séries e 4 sessões de autenticação**. O volume de mídia estava vazio antes/depois; a preservação de arquivo existente foi exercitada no teste isolado de migração. A comparação não expôs linhas, credenciais ou dados pessoais. Quatro mensagens genéricas de falha interna da suíte são esperadas nos testes anteriores de rollback; os logs 404 correspondem às sondagens de caminho público em testes isolados.
+
+Não há alteração do Compose/volumes, validadores de formato, convenção de cargas, modelos de treino, dependências ou locks. Foi inspecionada a configuração real de entrega: `MEDIA_ROOT` fora de static e do frontend, volume exclusivo do backend, URLs comuns e administrativas protegidas, sem alias público. A proteção de **arquivo existente** vem dos testes HTTP Django com uploads temporários reais; as sondagens ao servidor em execução usaram nomes inexistentes e não substituem esses testes.
+
+**Limites:** não foi realizada nova revisão visual em navegador nem reprodução real de mídia externa; o Admin foi validado por suas rotas/HTML, POSTs, permissões, CSRF e bytes no Django. Os links de teste não foram baixados. Verificar conteúdo/codec real e autoria/permissão continua sendo responsabilidade do administrador. A regra protege novas respostas do app, não cópias já baixadas nem arquivos públicos externos. Nenhum serviço auxiliar/monitoramento novo ficou ativo; não houve merge ou deploy.
+
 ## Ajuste de foco nos títulos de página — 14/11/2026
 
 Correção na branch `feat/last-exercise-performance`, mantendo o trabalho do PR #3. `App.tsx` transfere o foco para o h1 de Meus treinos ao entrar/trocar de página; AuthForm e ExerciseCatalog fazem o mesmo para seus títulos. O navegador pode manter a indicação de `:focus-visible` da interação anterior (inclusive um campo de login). Como a regra global também seleciona `[tabindex="-1"]`, ela desenhava o contorno na caixa inteira do h1. A regra anterior `h1:focus:not(:focus-visible)` não cobria esse caso.
