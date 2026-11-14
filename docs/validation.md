@@ -1,5 +1,41 @@
 # Registro de validação
 
+## Etapa 6 — sessões realizadas e histórico
+
+Executada em **12/11/2026**, na branch `feat/workout-session-recording`, com os serviços e PostgreSQL isolados deste ambiente Cloud. O trabalho existente foi preservado. `INSTALLED_APPS` permaneceu completo e nenhuma verificação foi silenciada.
+
+| Verificação efetivamente executada | Resultado |
+| --- | --- |
+| Revisão de `migrate --plan` | Apenas `workouts/0002`: três novas tabelas de execução e suas restrições, sem operações de dados antigos |
+| `migrate --noinput`, `migrate --check` e `showmigrations workouts` no banco de desenvolvimento existente | Aplicada; `[X] 0001_initial` e `[X] 0002_workoutsession_sessionexercise_sessionset_and_more`; nenhuma pendência |
+| `check --database default` | Nenhum problema, **0 silenced** |
+| `makemigrations --check --dry-run`, todos os apps | Nenhuma alteração pendente |
+| Suíte completa final: `docker compose exec -T backend python manage.py test --verbosity 1` | **110 testes passaram em 20,040 s**: 89 existentes e 21 novos; banco de teste criado/removido pelo Django |
+| `docker compose exec -T frontend npm run build` | TypeScript (`tsc --noEmit`) e Vite passaram, 24 módulos |
+| `git diff --check` | Sem erros de whitespace |
+| Migração sobre tabelas antigas preenchidas, em teste transacional | Usuário, exercício, ficha e item idênticos antes/depois da aplicação de `0002`; tabela de sessões inicialmente vazia |
+| Banco normal remoto antes/depois | Mesmas contagens e SHA-256 nas quatro tabelas antigas; todas vazias neste ambiente, sem importar dados do notebook; nenhuma sessão de teste criada nesse banco |
+| Chromium/Playwright desktop, **1280 × 900** | Fluxo completo aprovado |
+| Chromium/Playwright com celular simulado, **390 × 844** | Fluxo completo aprovado, sem overflow horizontal |
+| Casos adicionais no navegador | Conflito entre abas; edição durante salvamento; resposta de finalização perdida; cancelamento com rascunho inválido: aprovados |
+| Revisão visual e medição final desktop/celular | Paleta GymTC preservada, screenshots inspecionados; botões de ações com altura ≥ 48 px e largura ≥ 120 px |
+
+Os 21 casos novos em `workouts/test_sessions.py` verificam cópia inicial e séries vazias, ordem/exercícios repetidos, ficha própria ativa e não vazia, limite de 2.000 séries, início/finalização/cancelamento idempotentes, cancelados fora do histórico, conclusão mínima e preservação das incompletas, carga zero/decimal e rascunhos nulos, novo login com retomada, valores inválidos, isolamento de sessão e de série (entre usuários e entre sessões do mesmo usuário), campos extras/IDs duplicados, sessão e CSRF reais em todas as escritas, origem indevida, histórico preservado após editar/arquivar/remover a origem, revisão obsoleta, rollback e restrições PostgreSQL.
+
+Os testes concorrentes usam duas conexões e uma barreira de threads, com commits reais: início simultâneo com chave igual cria uma única cópia; chaves diferentes produzem uma sessão e um conflito; progresso repetido aumenta revisão uma vez; finalização repetida mantém o mesmo fim; finalizar e cancelar simultaneamente elegem um único estado terminal. O teste de migração usa somente o banco de teste, retorna a `0001` e reaplica `0002` sobre fixtures antigas não vazias, comparando todas as linhas anteriores.
+
+As quatro mensagens genéricas de falha interna durante a suíte são esperadas: dois testes anteriores e dois novos injetam falha de banco para demonstrar rollback. A validação inicial também identificou e corrigiu a rejeição de campos extras na entrada de sessões, que agora retorna 400 sem erro interno.
+
+Os dois fluxos de navegador usaram login real com sessão/CSRF e servidores HTTP, não mocks da aplicação. Em cada viewport: início com clique duplo; finalização vazia recusada; PUT interrompido para simular rede, preservando campos e permitindo nova tentativa; carga 0 e vírgula decimal; recarga com recuperação dos valores; navegação ao catálogo; confirmação aceita/recusada; conclusão com série preenchida mas não realizada; data/duração/detalhes no histórico; edição da ficha pela mesma API do editor sem modificar a execução; nova sessão cancelada sem aumentar o histórico. Não houve erros JavaScript nesses fluxos.
+
+Nos casos extras, um PUT foi mantido em espera enquanto a pessoa continuava editando; após liberar o envio e recarregar, a edição mais recente persistiu. Duas abas com revisões diferentes mostraram conflito, mantiveram os campos e só substituíram os valores após confirmação. Na finalização, o POST chegou ao servidor e sua resposta foi interrompida: a nova tentativa retornou o mesmo treino encerrado, com um único histórico. Também foi possível cancelar após um erro de validação em rascunho.
+
+O navegador inicialmente não encontrou o executável padrão do Playwright; foi usado o Chromium já instalado em `/usr/bin/chromium`. Para manter os testes fora do banco normal, foram criados um banco exclusivo `gymtc_browser_sessions_20261112` e dois contêineres auxiliares com portas locais 18000/15174. O proxy de teste exigiu incluir seu nome exato de host e a origem local 15174 **somente nas variáveis do contêiner auxiliar**; não se alteraram hosts/origens do projeto nem proteção CSRF. Fixtures foram inseridos apenas nesse banco de teste. Os scripts e screenshots temporários ficaram em `/workspace/work`, fora do código versionado. Ao terminar, ambos os contêineres auxiliares foram parados, preservando seus dados; os três serviços normais continuaram em execução.
+
+Não houve importação de dados locais, alteração do `.env`, recriação do banco normal, remoção de volumes, mudança de dependências, merge ou deploy. O roteiro manual atualizado e a explicação React → API → PostgreSQL estão em [sessions.md](sessions.md).
+
+**Limites reais:** celular foi emulado em Chromium, sem teste em aparelho físico/Safari/Firefox. Alterações ainda não salvas não têm suporte offline e ficam apenas na página; conflitos exigem carregar explicitamente os valores do servidor. Há limite de 2.000 séries por sessão e histórico sem paginação. A duração inclui pausas. O mecanismo atual de autenticação e sua preparação pendente para produção continuam descritos no README. Nenhuma das verificações Django, migrações, suíte completa, TypeScript/build ou navegador solicitadas ficou indisponível neste ambiente.
+
 ## Etapa 5 — fichas pessoais, com todos os aplicativos carregados
 
 Executada em **11/11/2026**, depois que o autor corrigiu `models.Models` e `DataTimeField` e autorizou completar workouts. **O bloqueio descrito na etapa 4 foi resolvido.** A configuração normal de `INSTALLED_APPS` foi mantida. Nenhum módulo foi excluído nem verificação silenciada nos comandos desta etapa; os registros anteriores abaixo descrevem o estado na época de cada entrega.

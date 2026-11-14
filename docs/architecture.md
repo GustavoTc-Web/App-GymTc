@@ -19,7 +19,7 @@ O navegador usa URL relativa. Os nomes `backend` e `db` são resolvidos pelos se
 | --- | --- | --- |
 | `accounts` | Identidade, usuários e autenticação web | Usuário existente, admin, endpoints de sessão, serializers e testes |
 | `exercises` | Catálogo de exercícios e equipamentos | Modelo, Admin, serializer e migração manuais; listagem filtrada, metadados e tela protegida |
-| `workouts` | Fichas planejadas; execução e histórico futuros | Workout existente completado, WorkoutExercise, API privada e editor de fichas |
+| `workouts` | Fichas, execução e histórico privados | Workout, WorkoutExercise, WorkoutSession, SessionExercise, SessionSet; API, editor, registro e histórico |
 | `challenges` | Futuros grupos, participação e desafios | Somente o módulo registrado |
 
 `config` contém configurações, rotas e saúde; não é uma camada genérica de negócio. As regras futuras devem ficar próximas de seus modelos e endpoints, extraindo funções quando houver uma necessidade concreta. Relações com usuários usarão `settings.AUTH_USER_MODEL`.
@@ -104,53 +104,35 @@ Página e API deverão compartilhar uma origem HTTPS. `DEBUG=false` ativa Secure
 
 A paleta está centralizada em `frontend/src/styles.css`. Estados de sucesso, erro e aviso combinam texto e cores semânticas; foco tem contorno visível, campos têm labels e autocomplete, erros são associados aos campos e envios duplicados são bloqueados enquanto a operação está pendente. Os resultados numéricos de contraste estão em `validation.md`.
 
-## Execução e histórico propostos — ainda não implementados
+## Execução e histórico implementados
 
-O quadro abaixo distingue os modelos atuais das futuras execuções. `Exercise`, `Workout` e `WorkoutExercise` já existem. Os nomes antigos da proposta (`WorkoutPlan`/`PlanExercise`) foram substituídos pelos modelos implementados, sem criar entidades duplicadas. Não há prescrição independente por série nesta etapa: cada item guarda a quantidade de séries e uma faixa de repetições comum a elas.
+`WorkoutSession` guarda uma execução privada com `owner`, referência opcional à ficha, nome copiado, chave UUID de início, revisão, início, fim e estado (`in_progress`, `completed`, `cancelled`). `SessionExercise` copia nome/códigos/rótulos do catálogo, ordem, quantidade de séries e faixa prevista; a referência ao exercício também é opcional. `SessionSet` nasce para cada série prevista com carga/repetições nulas e `completed=false`. Preencher valores não conclui a série; a conclusão é explícita e exige carga (inclusive zero) e repetições.
 
-| Entidade e situação | Campos/relações principais | Regra principal |
-| --- | --- | --- |
-| `Exercise` | nome, grupo muscular, equipamento, ativo; orientações futuras | Catálogo já existente e mantido pela administração |
-| `Workout` — implementado | `owner → User`, nome, descrição, ativo e datas | Ficha planejada privada, sem revisão ou exclusão definitiva na API |
-| `WorkoutExercise` — implementado | `workout → Workout`, `exercise → Exercise`, posição, séries, repetições mín./máx. | Ordem e prescrição; sem carga nesta etapa |
-| `PlannedSet` — somente se necessário no futuro | item da ficha, posição, repetições e carga alvo opcional | Possível evolução para prescrever séries diferentes |
-| `WorkoutSession` — futuro | `owner → User`, `source_workout` opcional, nome e prescrição copiados, início, fim, estado | Uma execução concreta; guarda o contexto independente da ficha |
-| `SessionExercise` | `session → WorkoutSession`, referência opcional ao exercício, nome/equipamento/notas/convenção copiados, posição | Fotografia dos dados usados no momento da execução |
-| `PerformedSet` | `session_exercise → SessionExercise`, posição, carga, repetições, instante de registro | Um registro por série efetivamente realizada |
+### Cópia independente e integridade
 
-Uma série planejada é uma instrução. Uma série realizada é um fato registrado, com sua própria carga e repetições. Não representar um treino realizado apenas como uma relação com uma ficha mutável.
+O início copia todo o planejamento em uma transação. Editar/remover itens, reordenar/arquivar a ficha ou alterar/desativar o catálogo não muda a cópia. As referências às origens usam `SET_NULL`; nunca propagam exclusão para o histórico. O histórico lê apenas os dados da sessão e não oferece edição posterior nesta etapa.
 
-### Ficha e histórico independentes
+As regras ficam em `workouts/session_services.py`, próximas às views/serializers específicos. O início bloqueia o usuário, depois a ficha e o catálogo por ID; a linha do usuário existe mesmo quando ainda não há sessão a bloquear. A restrição parcial por proprietário permite apenas uma sessão `in_progress`; `(owner, start_key)` impede repetir o mesmo início, inclusive depois de concluído/cancelado. O limite de materialização é 2.000 séries por sessão, sem alterar as fichas existentes.
 
-No futuro início de uma sessão, copiar em uma transação o nome da ficha e os dados necessários dos exercícios para o contexto da sessão. Não há campo de revisão na ficha atual; só adicioná-lo se surgir necessidade concreta. As linhas realizadas guardarão os valores efetivos; uma prescrição não conta como série concluída. Se for necessário comparar previsto e realizado, guardar também os alvos como campos próprios da sessão, sem consultá-los depois na ficha mutável.
+Gravação de progresso e encerramento bloqueiam a sessão e verificam a revisão. Conflitos recebem 409 sem mesclar ou sobrescrever rascunhos. Repetir uma gravação já aplicada não altera revisão; repetir o mesmo encerramento preserva fim e situação. A transição inversa, reabertura e edição de uma sessão terminal são recusadas. Finalizar exige ao menos uma série concluída; cancelar não conta como concluído. Restrições CHECK protegem estado/fim, ordem, faixa, carga não negativa, repetições positivas e valores obrigatórios de série concluída.
 
-Alterar o nome de um exercício, sua posição, a prescrição ou a ficha depois disso não altera as cópias da sessão. O histórico consulta dados da sessão, não os valores atuais do catálogo ou da ficha. Não é necessário implementar um mecanismo genérico de eventos ou versionamento para alcançar isso.
+### Carga por série
 
-As futuras referências `source_workout` e ao exercício servirão para navegação e poderão ser anuladas com `SET_NULL` caso a remoção física seja permitida. Nunca propagar a exclusão de ficha/catálogo para sessões realizadas. Preferir arquivamento de fichas e desativação de exercícios. Exclusão de conta e retenção de histórico precisam de uma política específica antes de serem implementadas.
+`load_kg` usa decimal exato (`max_digits=8`, `decimal_places=3`), entre 0 e 99999.999 kg. Repetições são inteiros positivos. Nulos representam campos ainda não preenchidos; zero representa carga externa preenchida e válida. A convenção desta entrega é carga externa total: barra/anilhas, soma dos halteres utilizados e valor nominal indicado na máquina. Peso corporal não é somado automaticamente. A tela explica a convenção, sem inferir pelo equipamento.
 
-Depois de concluída, uma sessão não deve ser regravada por alterações em fichas. Correções deliberadas do próprio registro são outra operação, com validação de proprietário; rastreabilidade dessas correções poderá ser adicionada se necessária.
+Convenções configuráveis por exercício (por halter, assistência, libras etc.), identificação de máquinas, volume e comparações ficam para uma etapa própria. Não há alteração de esquema na ficha ou catálogo para esses recursos futuros. Valores de equipamentos diferentes não são tratados como equivalentes.
 
-### Carga e repetições por série
+### React e persistência
 
-Usar número decimal para carga, em kg, nunca ponto flutuante binário. A proposta é `DecimalField(max_digits=8, decimal_places=3)`, com valor não negativo. Repetições realizadas são inteiros positivos. Posições começam em 1 e devem ser únicas dentro do exercício da ficha/sessão; posições de exercícios devem ser únicas dentro da ficha/sessão.
+`Training.tsx` compõe fichas, sessão em andamento e histórico na área Meus treinos. `SessionRunner.tsx` mantém os campos e uma fila de salvamento no servidor após 800 ms sem edição, além do botão manual. `api.ts` reutiliza sessão e CSRF por mesma origem. Erros mantêm o rascunho e oferecem nova tentativa; respostas não substituem edições feitas durante uma gravação. Ao recarregar, a tela reconstrói os campos pelos registros salvos. Navegar para Exercícios mantém o componente de treino montado, conservando os campos.
 
-A convenção acompanha o exercício planejado e é **copiada para o exercício da sessão**. Não inferi-la apenas do nome do equipamento:
-
-| Convenção | Significado de `load_kg` | Exemplo |
-| --- | --- | --- |
-| `total` | Carga externa total movimentada, incluindo barra e anilhas quando aplicável | Barra de 20 kg + 10 kg em cada lado = 40 kg |
-| `per_dumbbell` | Carga de cada halter; guardar também a quantidade de halteres usados | Dois halteres de 12 kg: registrar 12 kg e quantidade 2 |
-| `machine` | Valor nominal indicado na máquina | Seleção de 35 kg: registrar 35 kg; não inferir força real das polias |
-
-Exercícios com peso corporal, sem carga adicional, registram `total` com 0 kg de carga **externa**; não incluem automaticamente a massa corporal. Assistência, faixas elásticas e máquinas em libras exigirão convenções próprias e explícitas antes de entrar no catálogo. Máquina/configuração devem ser identificadas para comparações; valores de máquinas diferentes não são automaticamente equivalentes.
-
-Uma futura evolução deve comparar o mesmo exercício, unidade, convenção e contexto. Se calcular volume para halteres, multiplicar carga por halter × quantidade × repetições, deixando a fórmula visível. Nada disso será calculado nesta etapa.
+Os estados de pendente, salvando, salvo e falha são explícitos. Finalização aguarda o último salvamento; cancelamento pede confirmação que informa o descarte de campos locais ainda não salvos. Não há persistência local/offline nem garantia para alterações ainda pendentes ao fechar a página ou expirar a autenticação. O histórico contém somente concluídos, com data, duração e detalhes incluindo séries não realizadas. Veja o [contrato, explicação dos modelos e roteiro manual](sessions.md).
 
 ### Isolamento dos dados
 
 Fichas e sessões possuem `owner` obrigatório. Exercícios e séries subordinados obtêm o proprietário pelo pai; evitar duplicar `owner` em toda tabela sem necessidade. Todas as listagens, buscas por ID, alterações e exclusões devem partir de querysets limitados a `request.user`. Conhecer o ID de outro usuário não autoriza acesso.
 
-Ao receber referências a ficha, exercício privado ou sessão, o servidor deve verificar a propriedade de cada relação na mesma operação. Não aceitar `owner` enviado pelo cliente: defini-lo com o usuário autenticado. Permissões apenas na interface e `IsAuthenticated` isoladamente não garantem isolamento. A API precisará de testes com pelo menos dois usuários para leitura e escrita, inclusive nas entidades subordinadas.
+Ao receber referências a ficha, exercício privado ou sessão, o servidor deve verificar a propriedade de cada relação na mesma operação. Não aceitar `owner` enviado pelo cliente: defini-lo com o usuário autenticado. Permissões apenas na interface e `IsAuthenticated` isoladamente não garantem isolamento. A suíte verifica dois usuários e IDs subordinados, inclusive séries de outra sessão do mesmo proprietário, para leitura e escrita.
 
 No catálogo inicial, exercícios administrados podem ser lidos por todos os usuários autenticados, enquanto fichas e execuções são privadas. Caso haja exercícios personalizados no futuro, adicionar proprietário e escopo explícito, com as mesmas verificações de acesso.
 
@@ -166,8 +148,8 @@ Se um desafio precisar de dados pessoais, criar uma concessão explícita e revo
 
 1. Completar a preparação de autenticação para abertura pública: verificação de e-mail, recuperação de senha e proteção de abuso na infraestrutura. Cadastro, login, consulta de sessão e logout já foram implementados com sessão e CSRF.
 2. Catálogo mínimo e fichas com prescrição de séries/repetições, autenticação e isolamento: implementados. Revisar a experiência antes de ampliar o domínio.
-3. Início/conclusão de sessões, cópias independentes da ficha e registro por série, com testes de preservação histórica.
-4. Histórico e evolução, com comparações que respeitem unidade e convenção de carga.
+3. Sessões, registro por série, retomada, cancelamento e histórico simples: implementados com testes de integridade e preservação histórica.
+4. Evolução e comparações: futuras, após definir unidade, convenção e contexto de carga por exercício.
 5. Metas e grupos/desafios privados, após definir e testar consentimento e visibilidade.
 6. PWA instalável e decisões de cache/sincronização em etapa própria, sem presumir suporte offline.
 

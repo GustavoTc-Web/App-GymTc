@@ -160,3 +160,35 @@ export function saveWorkout(id: number | null, data: WorkoutInput) {
 export function setWorkoutActive(id: number, active: boolean) {
   return write<Workout>('PATCH', `workouts/${id}/`, { is_active: active })
 }
+
+export type SessionSet = { id: number; position: number; load_kg: string | null; repetitions: number | null; completed: boolean }
+export type SessionExercise = {
+  id: number; exercise_name: string; muscle_group_label: string; equipment_label: string
+  position: number; planned_sets: number; repetitions_min: number; repetitions_max: number; sets: SessionSet[]
+}
+export type SessionSummary = {
+  id: number; source_workout: number | null; workout_name: string
+  status: 'in_progress' | 'completed' | 'cancelled'; started_at: string; ended_at: string | null
+  duration_seconds: number | null; revision: number
+}
+export type WorkoutSession = SessionSummary & { exercises: SessionExercise[] }
+export type SetInput = { id: number; load_kg: string | null; repetitions: string | null; completed: boolean }
+
+export function getCurrentSession(signal?: AbortSignal) {
+  return request<{ session: WorkoutSession | null }>('workouts/sessions/current/', { signal })
+}
+export function startWorkoutSession(workoutId: number, startKey: string) {
+  return write<WorkoutSession>('POST', 'workouts/sessions/', { workout_id: workoutId, start_key: startKey })
+}
+export function saveSessionProgress(id: number, revision: number, sets: SetInput[]) {
+  return write<WorkoutSession>('PUT', `workouts/sessions/${id}/`, { revision, sets })
+}
+export function endWorkoutSession(id: number, revision: number, action: 'completed' | 'cancelled') {
+  return write<WorkoutSession>('POST', `workouts/sessions/${id}/`, { revision, action })
+}
+export function getSessionHistory(signal: AbortSignal) {
+  return request<SessionSummary[]>('workouts/sessions/', { signal })
+}
+export function getWorkoutSession(id: number) {
+  return request<WorkoutSession>(`workouts/sessions/${id}/`)
+}

@@ -1,5 +1,7 @@
 # Desenvolvimento remoto e Codex na nuvem
 
+Atualização em **12/11/2026**: a etapa de sessões foi implementada e validada no ambiente Cloud anexado, usando o Compose existente e PostgreSQL isolado. A suíte completa passou com **110 testes**, e Chromium validou desktop/celular simulado. Resultados e limites estão em [validation.md](validation.md). As seções de preparação abaixo registram a receita e o estado da preparação original de 11/11/2026; não representam um bloqueio para a execução atual.
+
 ## Estado desta preparação
 
 O código e as migrações podem ser obtidos pelo GitHub privado. Isso **não significa que um ambiente Codex Cloud já esteja configurado**. Nesta sessão não há ferramenta conectada para criar/configurar um ambiente Cloud; a consulta de sessões documentais também não encontrou sessão conectada. Nenhum banco, volume, conta de teste ou dado do notebook deve ser enviado.

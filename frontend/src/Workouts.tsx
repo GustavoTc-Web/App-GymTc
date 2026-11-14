@@ -3,9 +3,9 @@ import WorkoutEditor from './WorkoutEditor'
 import { ApiError, getWorkout, getWorkouts, isSessionExpired, setWorkoutActive } from './api'
 import type { Workout } from './api'
 
-type Props = { disabled: boolean; onSessionExpired: () => void }
+type Props = { disabled: boolean; onSessionExpired: () => void; onStart: (workout: Workout) => Promise<void>; startDisabled: boolean }
 
-export default function Workouts({ disabled, onSessionExpired }: Props) {
+export default function Workouts({ disabled, onSessionExpired, onStart, startDisabled }: Props) {
   const [status, setStatus] = useState<'active' | 'archived'>('active')
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [loading, setLoading] = useState(true)
@@ -44,7 +44,7 @@ export default function Workouts({ disabled, onSessionExpired }: Props) {
     return () => { active = false; controller.abort() }
   }, [status, attempt, editor, onSessionExpired])
 
-  async function action(workout: Workout, kind: 'edit' | 'status') {
+  async function action(workout: Workout, kind: 'edit' | 'status' | 'start') {
     if (pending.current || disabled) return
     if (kind === 'status' && workout.is_active && !window.confirm(`Arquivar “${workout.name}”? A ficha e seus exercícios serão preservados.`)) return
     pending.current = true
@@ -52,7 +52,9 @@ export default function Workouts({ disabled, onSessionExpired }: Props) {
     setError('')
     setSuccess('')
     try {
-      if (kind === 'edit') {
+      if (kind === 'start') {
+        await onStart(workout)
+      } else if (kind === 'edit') {
         const result = await getWorkout(workout.id)
         if (mounted.current) setEditor(result)
       } else {
@@ -112,6 +114,7 @@ export default function Workouts({ disabled, onSessionExpired }: Props) {
             </li>)}
           </ol>}
           <div className="workout-actions">
+            {workout.is_active && <button type="button" className="button button--primary" disabled={busy || startDisabled || workout.items.length === 0} onClick={() => void action(workout, 'start')}>Iniciar treino<span className="sr-only"> {workout.name}</span></button>}
             <button type="button" className="button button--secondary" disabled={busy} onClick={() => void action(workout, 'edit')}>Editar<span className="sr-only"> {workout.name}</span></button>
             <button type="button" className="button button--secondary" disabled={busy} onClick={() => void action(workout, 'status')}>
               {busyId === workout.id ? 'Aguarde…' : workout.is_active ? 'Arquivar' : 'Reativar'}<span className="sr-only"> {workout.name}</span>
