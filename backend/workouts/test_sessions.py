@@ -241,6 +241,8 @@ class SessionAPITests(TestCase):
         self.exercise.delete()
         expected = {**ended, "source_workout": None}
         expected["exercises"][0]["demonstration_exercise"] = None
+        # A referência viva de origem também fica nula; as cópias não mudam.
+        expected["exercises"][0]["source_exercise"] = None
         self.assertEqual(self.client.get(self.detail(session)).json(), expected)
         self.assertEqual(len(self.client.get(self.list_url).json()), 1)
 

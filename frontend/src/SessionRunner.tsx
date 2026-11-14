@@ -1,4 +1,5 @@
 import { DemonstrationButton } from './Demonstrations'
+import LastPerformance, { useLastPerformances } from './LastPerformance'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, endWorkoutSession, getWorkoutSession, isSessionExpired, saveSessionProgress } from './api'
 import type { SetInput, WorkoutSession } from './api'
@@ -26,6 +27,7 @@ function message(failure: unknown) {
 }
 
 export default function SessionRunner({ session, disabled, onSessionExpired, onEnded }: Props) {
+  const { references, loading: referencesLoading, failed: referencesFailed, retry: retryReferences } = useLastPerformances(session.id, onSessionExpired)
   const [drafts, setDrafts] = useState(() => draftsFrom(session))
   const draftRef = useRef(drafts)
   const revision = useRef(session.revision)
@@ -157,6 +159,10 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
   }
 
   const byId = new Map(drafts.map(set => [set.id, set]))
+  const sourceCounts = new Map<number, number>()
+  for (const exercise of session.exercises) {
+    if (exercise.source_exercise !== null) sourceCounts.set(exercise.source_exercise, (sourceCounts.get(exercise.source_exercise) ?? 0) + 1)
+  }
   return <section className="session-runner" aria-labelledby="current-training">
     <p className="eyebrow">TREINO EM ANDAMENTO</p>
     <h2 id="current-training">{session.workout_name}</h2>
@@ -172,6 +178,10 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
         else void save()
       }}>{conflict ? 'Carregar valores do servidor' : failedAction === 'completed' ? 'Tentar finalizar novamente' : failedAction === 'cancelled' ? 'Tentar cancelar novamente' : 'Tentar salvar novamente'}</button>
     </div>}
+    {referencesFailed && <div className="reference-error" role="status">
+      <p>Não foi possível carregar as referências históricas. Você pode continuar registrando suas séries.</p>
+      <button type="button" className="button button--secondary" onClick={retryReferences}>Tentar carregar referências</button>
+    </div>}
     <form onSubmit={event => { event.preventDefault(); void save() }}>
       <fieldset className="form-fields" disabled={disabled || ending || conflict}>
         <legend className="sr-only">Registro das séries</legend>
@@ -180,6 +190,8 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
             <h3>{exercise.position}. {exercise.exercise_name}</h3>
             <DemonstrationButton exercise={exercise.demonstration_exercise} onSessionExpired={onSessionExpired} />
             <p className="secondary">{exercise.equipment_label} · Previsto: {exercise.planned_sets} séries de {exercise.repetitions_min}–{exercise.repetitions_max} repetições</p>
+            <LastPerformance sourceId={exercise.source_exercise} reference={exercise.source_exercise === null ? undefined : references[exercise.source_exercise]}
+              loading={referencesLoading} failed={referencesFailed} repeated={(sourceCounts.get(exercise.source_exercise ?? -1) ?? 0) > 1} />
             {exercise.sets.map(set => {
               const draft = byId.get(set.id)!
               return <fieldset className={`session-set ${draft.completed ? 'session-set--completed' : ''}`} key={set.id}>

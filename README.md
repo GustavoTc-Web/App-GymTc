@@ -4,6 +4,8 @@ Aplicação de academia em desenvolvimento, com interface pensada para celular. 
 
 **Estado atual:** sessões realizadas têm uma cópia independente da ficha, salvamento no servidor e proteção contra duplicação. A migração aditiva `workouts/0002` preserva as tabelas anteriores. Verificações e testes usam todos os aplicativos, incluindo workouts, sem excluir módulos ou silenciar verificações. Resultados e registros das etapas anteriores estão em [docs/validation.md](docs/validation.md).
 
+Durante o treino, cada exercício pode consultar **Último treino**, uma referência histórica compacta com data, carga e repetições das séries realizadas, pelo ID de origem e somente do próprio usuário. A consulta é em lote e não preenche os campos atuais. Sem histórico elegível aparece **Primeiro registro deste exercício**; sem vínculo de origem ou em falha de rede, a indisponibilidade é explicada. Regras, dependência dos PRs #1/#2 e roteiro estão em [docs/last-performance.md](docs/last-performance.md).
+
 ## Requisitos e versões
 
 Instale o Docker Desktop com contêineres Linux e Docker Compose 2.20 ou superior. Não é necessário instalar Python, Node ou PostgreSQL na máquina para usar o Compose.

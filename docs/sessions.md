@@ -97,6 +97,10 @@ Use duas contas em perfis separados e o mesmo host, por exemplo <http://localhos
 8. Na API, retire `X-CSRFToken` de cada escrita: 403, sem alteração. Teste com origem indevida. Sem cookie de sessão, leituras/escritas com CSRF válido devem retornar 403 `not_authenticated`.
 9. Confira teclado, labels, foco visível, botões de pelo menos 48 px e ausência de rolagem horizontal. Navegar para **Exercícios** e voltar deve conservar os campos da sessão aberta.
 
+## Referência histórica durante o treino (14/11/2026)
+
+O detalhe de cada exercício acrescenta o campo de leitura `source_exercise` (ID ou null). `GET /api/workouts/sessions/{id}/last-performance/` carrega, em lote, as referências das origens dessa sessão própria. A interface mostra **Último treino** sem preencher dados atuais, com erro/retry independente do salvamento. Somente sessões concluídas antes do início da atual e séries realizadas são elegíveis; a própria sessão é excluída. Contrato, origens ausentes, repetições e roteiro: [last-performance.md](last-performance.md).
+
 ## Demonstrações atuais (13/11/2026)
 
 Cada exercício de sessão acrescenta `demonstration_exercise` (ID, nome atual e `has_demonstration`) ou `null` quando a origem estiver ausente. O botão de execução consulta conteúdo atual do catálogo, sem copiar mídia para o histórico e sem alterar cargas, prescrição ou snapshots. As respostas com `source_exercise` nulo continuam utilizáveis. Consulte [demonstrações e preservação histórica](exercise-demonstrations.md).
