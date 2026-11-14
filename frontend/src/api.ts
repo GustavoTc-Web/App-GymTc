@@ -218,3 +218,27 @@ export type Demonstration = {
 export function getExerciseDemonstration(id: number, signal: AbortSignal) {
   return request<Demonstration>(`exercises/${id}/demonstration/`, { signal })
 }
+
+export type FriendGroup = { id: number; name: string; description: string; is_responsible: boolean }
+export type GroupMember = { id: number; display_name: string; is_responsible: boolean }
+export type GroupDetail = FriendGroup & { members: GroupMember[] }
+export type GroupInvite = { id: number; created_at: string; expires_at: string; status: 'active' | 'expired' | 'revoked' }
+export type GroupActivity = { id: number; display_name: string; completed_at: string; is_own: boolean }
+export type ActivityPage = { count: number; next: string | null; previous: string | null; results: GroupActivity[] }
+export type InvitationPreview = { name: string; expires_at: string; is_member: boolean }
+export function getGroups(signal?: AbortSignal) { return request<FriendGroup[]>('groups/', { signal }) }
+export function createGroup(name: string, description: string) { return write<FriendGroup>('POST', 'groups/', { name, description }) }
+export function getGroup(id: number, signal?: AbortSignal) { return request<GroupDetail>(`groups/${id}/`, { signal }) }
+export function editGroup(id: number, name: string, description: string) { return write<FriendGroup>('PATCH', `groups/${id}/`, { name, description }) }
+export function leaveGroup(id: number) { return write<{ detail: string }>('POST', `groups/${id}/leave/`, {}) }
+export function closeGroup(id: number) { return write<{ detail: string }>('POST', `groups/${id}/close/`, {}) }
+export function removeGroupMember(id: number, userId: number) { return write<{ detail: string }>('POST', `groups/${id}/members/${userId}/remove/`, {}) }
+export function getGroupInvites(id: number, signal?: AbortSignal) { return request<GroupInvite[]>(`groups/${id}/invites/`, { signal }) }
+export function createGroupInvite(id: number) { return write<GroupInvite & { url: string }>('POST', `groups/${id}/invites/`, {}) }
+export function revokeGroupInvite(id: number, inviteId: number) { return write<GroupInvite>('POST', `groups/${id}/invites/${inviteId}/revoke/`, {}) }
+// Token no corpo, nunca na URL da API ou no armazenamento do navegador.
+export function previewInvitation(token: string) { return write<InvitationPreview>('POST', 'groups/invitation/preview/', { token }) }
+export function acceptInvitation(token: string) { return write<FriendGroup>('POST', 'groups/invitation/accept/', { token }) }
+export function getGroupActivity(id: number, page = 1, signal?: AbortSignal) { return request<ActivityPage>(`groups/${id}/activity/?page=${page}`, { signal }) }
+export function shareCompletion(id: number, sessionId: number) { return write<GroupActivity>('POST', `groups/${id}/activity/`, { session_id: sessionId }) }
+export function removeGroupShare(id: number, activityId: number) { return write<{ detail: string }>('POST', `groups/${id}/activity/${activityId}/remove/`, {}) }

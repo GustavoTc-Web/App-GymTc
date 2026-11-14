@@ -8,6 +8,12 @@ Durante o treino, cada exercício pode consultar **Último treino**, uma referê
 
 No Admin, demonstrações podem ser organizadas como **Permissão pendente**, sem créditos obrigatórios. No **Compose local**, `DJANGO_DEBUG=true` junto de `DJANGO_ALLOW_PENDING_DEMONSTRATIONS=true` libera essas mídias para usuários autenticados, inclusive nos endpoints de detalhes/arquivos, sem mudar status ou créditos. Fora desse modo, permanece a regra de publicação: **Uso autorizado** com origem e licença/permissão verificadas pelo administrador. O botão **Ver execução** fica sempre visível no catálogo, seletor e treino; sem demonstração disponível ele fica desabilitado com **Demonstração ainda não cadastrada**. Veja [ativação e teste no notebook](docs/local-demonstrations.md). A migração anterior `exercises/0003` continua preservada; esta atualização não tem migração nova.
 
+## Grupos privados (nova entrega)
+
+A área **Grupos** permite criar/editar grupos, consultar membros, copiar convites com confirmação de entrada, sair, remover membros e encerrar como responsável. Convites expiram em 7 dias, podem ser revogados e têm somente hash salvo. Concluir treino não publica nada: **Compartilhar conclusão** exige escolher um grupo e confirmar. Só nome de exibição e data ficam visíveis, sem fichas/cargas/histórico. O autor pode retirar sua publicação; saída/remoção retira compartilhamentos desse grupo, preservando treinos pessoais.
+
+A migração **challenges/0001_initial** só adiciona tabelas. Configure `APP_PUBLIC_ORIGIN=http://localhost:5173` no ambiente de desenvolvimento (padrão do Compose); links usam essa origem. **Localhost não permite que amigos acessem o notebook pela internet.** Não houve deploy. As duas entregas são separadas: ajustes do modal/carga no PR #5 e grupos em branch/PR dependentes dele. Veja [docs/groups.md](docs/groups.md) para modelos, API, atualização e roteiro com três contas.
+
 ## Requisitos e versões
 
 Instale o Docker Desktop com contêineres Linux e Docker Compose 2.20 ou superior. Não é necessário instalar Python, Node ou PostgreSQL na máquina para usar o Compose.
@@ -72,7 +78,7 @@ O `.env` local e os segredos não são versionados. Somente as variáveis necess
 
 ## Atualizar uma instalação existente
 
-Preserve o `.env`, o banco e os volumes. Esta etapa adiciona somente `exercises/0002_exercise_demonstration_file_and_more.py`, com campos opcionais de mídia, sem substituir exercícios ou alterar IDs, fichas, sessões e histórico. Ela inclui a etapa de sessões do PR #1, ainda dependente na abertura deste trabalho. Não adiciona dependências. Veja [o guia de atualização e Admin](docs/exercise-demonstrations.md). Com o Docker Desktop iniciado, execute na raiz:
+Preserve o `.env`, o banco e os volumes. A atualização atual acrescenta somente as tabelas de grupos em `challenges/0001_initial`; as migrações existentes de usuários, catálogo, fichas e sessões são preservadas e aplicadas na ordem. Nenhum exercício, arquivo, carga, sessão ou status de mídia é convertido. Não há dependências novas. Enquanto o PR #5 estiver aberto, a branch de grupos depende dele; detalhes em [docs/groups.md](docs/groups.md). Com Docker Desktop iniciado, execute na raiz:
 
 ```powershell
 docker compose build backend frontend
@@ -86,7 +92,7 @@ O rebuild inclui os novos arquivos nas imagens. Caso o autoreload tenha parado d
 
 ## Autenticação e navegação
 
-Quando o Django estiver inicializando, abra <http://localhost:5173>. O React verifica a sessão antes de decidir a tela e usa rotas por hash, sem dependência adicional de roteamento: `#/cadastro`, `#/login`, `#/meus-treinos` e `#/exercicios`. O cadastro leva ao login com uma mensagem de sucesso; não inicia sessão automaticamente. A área autenticada tem navegação entre **Meus treinos** e **Exercícios**.
+Quando o Django estiver inicializando, abra <http://localhost:5173>. O React verifica a sessão antes de decidir a tela e usa rotas por hash, sem dependência adicional de roteamento: `#/cadastro`, `#/login`, `#/meus-treinos`, `#/exercicios`, `#/grupos` e links `#/convite/<token>`. O cadastro leva ao login com uma mensagem de sucesso; não inicia sessão automaticamente. A área autenticada tem navegação entre **Meus treinos**, **Exercícios** e **Grupos**.
 
 | Método | Endpoint | Comportamento |
 | --- | --- | --- |
@@ -109,7 +115,7 @@ O login inválido retorna `401` com a mesma mensagem para e-mail desconhecido, s
 
 Há limitação básica por IP: **10 tentativas de login/minuto** e **5 de cadastro/hora**, incluindo envios inválidos. O retorno é `429` com `Retry-After`. Usa o cache local em memória de cada processo; reinícios, múltiplos workers e concorrência limitam sua eficácia. Não é proteção suficiente contra ataques. Não se confia em `X-Forwarded-For` (`NUM_PROXIES=0`); atrás do Vite, clientes compartilham o IP do proxy e também a cota. Antes da abertura pública, serão necessários limites na infraestrutura, identificação confiável do IP e armazenamento compartilhado apropriado.
 
-Recuperação de senha e verificação de e-mail **continuam pendentes antes da abertura pública**. Fichas, sessões realizadas, cargas por série e histórico simples estão disponíveis. Metas, gráficos e grupos continuam pendentes.
+Recuperação de senha e verificação de e-mail **continuam pendentes antes da abertura pública**. Fichas, sessões realizadas, cargas por série, histórico simples e grupos privados estão disponíveis. Metas, gráficos e desafios continuam pendentes.
 
 Veja o [roteiro no navegador e no Insomnia](docs/auth-testing.md), com exemplos de JSON, cookies, CSRF e o caminho do nome entre formulário, API e banco.
 
@@ -236,7 +242,7 @@ backend/
   accounts/        usuário, admin, serializers, endpoints de sessão e testes
   exercises/       catálogo manual, consulta filtrada, metadados e testes
   workouts/        fichas, sessões, séries, histórico, API privada e testes
-  challenges/      módulo reservado para grupos e desafios futuros
+  challenges/      grupos privados, convites e conclusões compartilhadas; desafios futuros
 frontend/
   src/             navegação, formulários, cliente HTTP e estilos responsivos
   vite.config.ts   proxy local de /api para o Django
@@ -247,13 +253,14 @@ docs/
   catalog.md      integração do catálogo, comandos e roteiro de revisão
   workouts.md     contrato de fichas, modelos/transações e teste com duas contas
   sessions.md     execução, persistência, concorrência, histórico e teste manual
+  groups.md       grupos privados, convites, consentimento e roteiro com três contas
   exercise-demonstrations.md grupos, mídia persistente, atualização e associação no Admin
   cloud-development.md requisitos e comandos para desenvolvimento remoto isolado
 compose.yaml       três serviços e volumes de banco, mídia e dependências
 .env.example       nomes das variáveis e valores de exemplo
 ```
 
-`accounts.User`, `exercises.Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSession`, `SessionExercise` e `SessionSet` têm modelos e migrações. Workout reaproveita os campos manuais; WorkoutExercise guarda o planejamento; os três novos modelos guardam execução e cópias históricas. `AUTH_USER_MODEL` já aponta para o usuário por e-mail na primeira migração; `username` não existe. Os grupos de permissões nativos do Django não são os futuros grupos privados do produto.
+`accounts.User`, `exercises.Exercise`, `Workout`, `WorkoutExercise`, `WorkoutSession`, `SessionExercise`, `SessionSet` e os quatro modelos de grupos têm migrações. Workout reaproveita os campos manuais; WorkoutExercise guarda o planejamento; os modelos de sessão guardam execução e cópias históricas. `AUTH_USER_MODEL` já aponta para o usuário por e-mail na primeira migração; `username` não existe. Os grupos de permissões nativos do Django são separados dos grupos privados do produto. Veja [docs/groups.md](docs/groups.md).
 
 ## Desenvolvimento, origens e produção
 
@@ -264,6 +271,7 @@ O navegador chama `/api/` na mesma origem da página. O Vite encaminha as chamad
 Esta configuração não está pronta para produção. Antes dessa etapa será necessário:
 
 - Desativar debug, usar chave exclusiva e um gerenciador de segredos; restringir hosts e origens aos domínios reais.
+- Definir `APP_PUBLIC_ORIGIN` com a origem HTTPS real da aplicação para links de convite. Não registrar corpos/respostas com tokens; remover o padrão localhost no ambiente de produção. Definir `DJANGO_ALLOW_PENDING_DEMONSTRATIONS=false`.
 - Substituir `runserver` e o servidor de desenvolvimento Vite por servidor de aplicação e distribuição dos arquivos de `npm run build`, com proxy de `/api/`.
 - Servir página e `/api/` sob a mesma origem HTTPS, preservando cookies e `Origin` no proxy. Com `DJANGO_DEBUG=false`, `SESSION_COOKIE_SECURE` e `CSRF_COOKIE_SECURE` já ficam ativos; ambos os cookies são HttpOnly, host-only e SameSite=Lax. HTTP local exige `DJANGO_DEBUG=true`. Não definir um domínio de cookie amplo nem usar curingas nas origens.
 - Configurar redirecionamento HTTPS e HSTS após validar a infraestrutura. Se o proxy terminar TLS, configurar `SECURE_PROXY_SSL_HEADER` somente depois de garantir que ele remove cabeçalhos enviados pelo cliente e escreve os seus próprios; o Django deve reconhecer a requisição como HTTPS. Esse cabeçalho não é confiado automaticamente nesta configuração local.

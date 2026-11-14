@@ -37,7 +37,7 @@ a:hover { color: var(--color-accent-hover); }
 /* O foco programático pode herdar :focus-visible do campo/link anterior.
    Estes títulos orientam a navegação acessível, sem virar paradas de Tab.
    A exceção não se aplica a controles nem aos demais alvos de foco. */
-h1.page-title[tabindex="-1"]:focus { outline: none; }
+:is(h1, h2).page-title[tabindex="-1"]:focus { outline: none; }
 .app { width: 100%; max-width: 560px; min-height: 100svh; padding: 24px 20px; margin: auto; display: flex; flex-direction: column; }
 .site-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--color-text); font-size: 25px; font-weight: 750; letter-spacing: -1px; text-decoration: none; }
@@ -207,3 +207,23 @@ fieldset:disabled .button { background: var(--color-disabled); color: var(--colo
 .media-credits dd { margin-left: 0; color: var(--color-text-secondary); }
 .execution-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .demonstration-placeholder { display: grid; place-items: center; min-height: 180px; margin-top: 12px; border-radius: 8px; background: var(--color-background); color: var(--color-text-secondary); }
+
+.groups-page { max-width: 900px; margin-inline: auto; }
+.group-form { margin-block: 16px; }
+.group-form fieldset, .share-completion fieldset { border: 1px solid var(--color-border); border-radius: 10px; padding: 16px; min-width: 0; }
+.group-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block: 12px; }
+.group-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.group-detail h2, .group-detail h3, .groups-page h2 { overflow-wrap: anywhere; }
+.group-members, .group-invites, .group-activities { list-style: none; margin: 12px 0; padding: 0; }
+.group-members li, .group-invites li, .group-activities li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.group-members li > span, .group-invites li > span, .group-activities li > span { flex: 1 1 220px; min-width: 0; }
+.group-exit { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.invite-copy { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-block: 16px; }
+.invite-copy label { flex-basis: 100%; }
+.invite-copy input { flex: 1 1 240px; min-width: 0; width: 100%; }
+.share-completion { margin-block: 16px; }
+.share-completion > .button { margin-top: 8px; }
+@media (max-width: 520px) {
+  .group-members .button, .group-invites .button, .group-activities .button { max-width: 100%; white-space: normal; }
+  .group-form fieldset, .share-completion fieldset { padding: 12px; }
+}

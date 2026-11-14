@@ -3,21 +3,26 @@ import AuthForm from './AuthForm'
 import NameEditor from './NameEditor'
 import ExerciseCatalog from './ExerciseCatalog'
 import Training from './Training'
+import Groups, { Invitation } from './Groups'
 import { ApiError, getMe, isSessionExpired, postAuth } from './api'
 import type { User } from './api'
 
-type Page = 'login' | 'cadastro' | 'meus-treinos' | 'exercicios'
+type Page = 'login' | 'cadastro' | 'meus-treinos' | 'exercicios' | 'grupos' | 'convite'
 type Notice = { kind: 'success' | 'warning'; text: string }
 
 function currentPage(): Page {
   if (window.location.hash === '#/cadastro') return 'cadastro'
   if (window.location.hash === '#/login') return 'login'
   if (window.location.hash === '#/exercicios') return 'exercicios'
+  if (window.location.hash === '#/grupos') return 'grupos'
+  if (window.location.hash.startsWith('#/convite/')) return 'convite'
   return 'meus-treinos'
 }
 
 export default function App() {
   const [page, setPage] = useState<Page>(currentPage)
+  const [inviteToken, setInviteToken] = useState(() => window.location.hash.startsWith('#/convite/') ? window.location.hash.slice('#/convite/'.length) : '')
+  const [joinedGroup, setJoinedGroup] = useState<number | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [sessionStatus, setSessionStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -30,18 +35,23 @@ export default function App() {
   const pageTitle = useRef<HTMLHeadingElement>(null)
 
   const navigate = useCallback((next: Page) => {
-    window.history.replaceState(null, '', `#/${next}`)
+    window.history.replaceState(null, '', next === 'convite' && inviteToken ? `#/convite/${inviteToken}` : `#/${next}`)
     setPage(next)
-  }, [])
+  }, [inviteToken])
 
   const expireSession = useCallback(() => {
     sessionVersion.current += 1
     setUser(null)
+    setJoinedGroup(null)
     setNotice({ kind: 'warning', text: 'Sua sessão expirou. Entre novamente para continuar.' })
   }, [])
 
   useEffect(() => {
-    const update = () => { setPage(currentPage()); setNotice(null) }
+    const update = () => {
+      if (window.location.hash.startsWith('#/convite/')) setInviteToken(window.location.hash.slice('#/convite/'.length))
+      if (currentPage() !== 'grupos') setJoinedGroup(null)
+      setPage(currentPage()); setNotice(null)
+    }
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -60,6 +70,7 @@ export default function App() {
       if (version !== sessionVersion.current) return
       if (isSessionExpired(error)) {
         setUser(null)
+        setJoinedGroup(null)
         setSessionWarning('')
         setSessionStatus('ready')
         if (!initial) setNotice({ kind: 'warning', text: 'Sua sessão expirou. Entre novamente para continuar.' })
@@ -75,14 +86,14 @@ export default function App() {
 
   useEffect(() => {
     if (sessionStatus !== 'ready') return
-    if (user && (page === 'login' || page === 'cadastro')) navigate('meus-treinos')
-    else if (!user && (page === 'meus-treinos' || page === 'exercicios')) navigate('login')
-  }, [user, page, sessionStatus, navigate])
+    if (user && (page === 'login' || page === 'cadastro')) navigate(inviteToken ? 'convite' : 'meus-treinos')
+    else if (!user && (page === 'meus-treinos' || page === 'exercicios' || page === 'grupos')) navigate('login')
+  }, [user, page, sessionStatus, navigate, inviteToken])
 
   useEffect(() => {
-    document.title = `GymTC · ${user ? (page === 'exercicios' ? 'Exercícios' : 'Meus treinos') : page === 'cadastro' ? 'Criar conta' : 'Entrar'}`
+    document.title = `GymTC · ${user ? (page === 'exercicios' ? 'Exercícios' : page === 'grupos' ? 'Grupos' : page === 'convite' ? 'Convite' : 'Meus treinos') : page === 'cadastro' ? 'Criar conta' : 'Entrar'}`
     // Mantém o destino acessível após a navegação; o CSS distingue título de controle.
-    if (user && page !== 'exercicios') pageTitle.current?.focus()
+    if (user && page === 'meus-treinos') pageTitle.current?.focus()
   }, [user?.id, page])
 
   useEffect(() => {
@@ -107,7 +118,7 @@ export default function App() {
     setSessionWarning('')
     setLogoutError('')
     setNotice(null)
-    navigate('meus-treinos')
+    navigate(inviteToken ? 'convite' : 'meus-treinos')
   }
 
   async function signOut() {
@@ -120,6 +131,8 @@ export default function App() {
       await postAuth('logout')
       sessionVersion.current += 1
       setUser(null)
+      setInviteToken('')
+      setJoinedGroup(null)
       setNotice({ kind: 'success', text: 'Você saiu da sua conta.' })
       navigate('login')
     } catch (error) {
@@ -146,6 +159,7 @@ export default function App() {
       {user && sessionStatus === 'ready' && <nav className="area-nav" aria-label="Área autenticada">
         <a href="#/meus-treinos" aria-current={page === 'meus-treinos' ? 'page' : undefined}>Meus treinos</a>
         <a href="#/exercicios" aria-current={page === 'exercicios' ? 'page' : undefined}>Exercícios</a>
+        <a href="#/grupos" aria-current={page === 'grupos' ? 'page' : undefined}>Grupos</a>
       </nav>}
 
       <main id="main-content">
@@ -161,7 +175,9 @@ export default function App() {
             {sessionWarning && <p className="notice notice--warning" role="status">{sessionWarning}</p>}
             {logoutError && <p className="notice notice--error" role="alert">{logoutError}</p>}
             {page === 'exercicios' && <ExerciseCatalog onSessionExpired={expireSession} />}
-            <section className="workouts" aria-labelledby="workouts-title" hidden={page === 'exercicios'}>
+            {page === 'grupos' && <Groups onSessionExpired={expireSession} initialId={joinedGroup} />}
+            {page === 'convite' && <Invitation key={inviteToken} token={inviteToken} onSessionExpired={expireSession} onJoined={group => { setInviteToken(''); setJoinedGroup(group.id); setNotice({ kind: 'success', text: 'Você participa deste grupo. Seus treinos continuam privados.' }); navigate('grupos') }} onCancel={() => { setInviteToken(''); navigate('meus-treinos') }} />}
+            <section className="workouts" aria-labelledby="workouts-title" hidden={page !== 'meus-treinos'}>
             <p className="eyebrow">SEU ESPAÇO</p>
             <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
             <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
@@ -171,12 +187,14 @@ export default function App() {
             }} onSessionExpired={expireSession} />
             <Training disabled={loggingOut} onSessionExpired={expireSession} />
           </section>
-          </> : <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} onLogin={onLogin}
+          </> : <>
+          {inviteToken && <p className="notice notice--warning">Entre ou crie uma conta para consultar o convite. Você só entrará no grupo após confirmar.</p>}
+          <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} onLogin={onLogin}
             onRegistered={email => {
               setInitialEmail(email)
               setNotice({ kind: 'success', text: 'Conta criada com sucesso. Entre com seu e-mail e senha.' })
               navigate('login')
-            }} />}
+            }} /></>}
         </>}
       </main>
 
