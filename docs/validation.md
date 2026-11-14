@@ -1,5 +1,46 @@
 # Registro de validação
 
+## Ajuste de foco nos títulos de página — 14/11/2026
+
+Correção na branch `feat/last-exercise-performance`, mantendo o trabalho do PR #3. `App.tsx` transfere o foco para o h1 de Meus treinos ao entrar/trocar de página; AuthForm e ExerciseCatalog fazem o mesmo para seus títulos. O navegador pode manter a indicação de `:focus-visible` da interação anterior (inclusive um campo de login). Como a regra global também seleciona `[tabindex="-1"]`, ela desenhava o contorno na caixa inteira do h1. A regra anterior `h1:focus:not(:focus-visible)` não cobria esse caso.
+
+Os três títulos de página receberam a classe `page-title`. A exceção `h1.page-title[tabindex="-1"]:focus` remove somente o outline desses títulos, independentemente da heurística de modalidade. Os efeitos de foco, refs e `tabIndex=-1` foram preservados, assim como a proteção contra focar Meus treinos quando sua seção está oculta. Não há blur, alteração da ordem de Tab ou supressão global de foco. A regra original de `:focus-visible` permanece idêntica para links, botões, campos, selects, textarea, summary e demais alvos programáticos, incluindo avisos de erro e o título do editor.
+
+Verificações executadas: inspeção dos caminhos de login/retomada de sessão/navegação, revisão do diff, `git diff --check` e `npm run build` (TypeScript/Vite, 27 módulos), todos sem problemas. Não foram alterados backend, dados, dependências ou migrações; a suíte Django não foi repetida para uma correção localizada de apresentação.
+
+**Limitação de validação interativa:** o inventário encontrou o Edge como aplicativo Windows, mas o acesso ao navegador dedicado estava indisponível. A tentativa de selecionar a janela foi interrompida pela ferramenta porque não conseguiu confirmar a URL atual com segurança para aplicar sua política. A automação foi encerrada, sem contornar a proteção. Login completo, recarga, alternância Exercícios/Meus treinos e navegação por Tab **não foram exercitados no navegador nesta correção**.
+
+Roteiro manual pendente: entrar por mouse e por Enter no formulário; recarregar autenticado; alternar Exercícios/Meus treinos por mouse e teclado; confirmar títulos sem contorno grande e foco posicionado no título. Ao pressionar Tab/Shift+Tab, links, botões, campos, selects e seções expansíveis devem continuar com foco visível. Confira também um erro de formulário e o editor de ficha, cujos indicadores de foco foram preservados.
+
+## Etapa 8 — referência do último desempenho por exercício
+
+Executada em **14/11/2026**, na branch `feat/last-exercise-performance`, criada sobre `origin/feat/exercise-groups-demonstrations` em `cb6b7cce55795a40076f36503dcb3a0ce3b80f79`. Os PRs #1 e #2 estavam abertos, sem merge; a base do novo PR é a branch do #2. Dependência explícita **#1 → #2 → esta entrega**, documentada em [last-performance.md](last-performance.md). Não havia AGENTS.md no checkout. Nenhum merge/deploy foi executado.
+
+| Verificação efetivamente executada | Resultado |
+| --- | --- |
+| Base dos dois PRs, com todos os aplicativos: check e suíte completa | Sem problemas; **123 testes passaram em 33,474 s** antes das alterações |
+| Novos testes `workouts.test_performance` | **18 testes passaram**, incluindo identidade por origem, elegibilidade e consulta em lote |
+| Suíte completa final, com todos os módulos | **141 testes passaram em 35,565 s**, em banco isolado criado/removido pelo Django |
+| `check --database default` e `makemigrations --check --dry-run` finais | Nenhum problema, **0 silenced**; nenhuma alteração de modelo pendente |
+| `npm run build` no host | TypeScript/Vite aprovados; 27 módulos |
+| Consulta autenticada com 1 e 13 exercícios distintos | **6 queries** em ambos os casos: 4 de dados e 2 de sessão/autenticação |
+| Serviço com exercício repetido em sete posições atuais | **3 queries**, uma referência única por origem; o alvo é carregado pela view separadamente |
+| Renderização estática React real com Node/Vite e cliente HTTP com fetch simulado | Estados vazio/carregamento/falha/origem nula, detalhes/posições, carga decimal/zero, ausência de inputs/autopreenchimento e uma chamada em lote confirmados |
+| Plano de migração do banco local | Somente `exercises/0002` do PR #2 estava pendente; nenhuma migração nova desta tarefa |
+| Aplicação da migração aditiva de base e `migrate --check` | `exercises/0002` aplicada com sucesso; nenhuma pendência |
+| Comparação antes/depois no banco local | Todas as colunas anteriores de usuário, catálogo, ficha, item, sessão, exercício de sessão, série e sessão de autenticação preservadas, por contagens e SHA-256; arquivos de mídia também preservados |
+| Navegador automatizado | `The browser access host is unavailable`; **sem teste de fluxo/visual em desktop ou celular** nesta etapa |
+
+Os 18 novos testes estão em `backend/workouts/test_performance.py`. Cobrem ausência de histórico, cancelados/em andamento, sessão concluída com séries parciais, rascunhos preenchidos sem marcação, busca da sessão anterior elegível, corte de data e desempate, origem inativa, nomes iguais com IDs/equipamentos distintos, renomeação, origem nula atual/anterior, posições repetidas, origens com referências em sessões diferentes, isolamento entre usuários, 404/anonimato, métodos de escrita recusados, leitura sem mutação e exclusão explícita da própria sessão mesmo quando já concluída. As consultas contadas incluem serialização da resposta, para detectar consultas adicionais por exercício/série.
+
+Uma primeira execução completa identificou um teste existente de exclusão de origem cuja expectativa não incluía o novo campo aditivo `source_exercise`. O teste foi atualizado para esperar null após SET_NULL, preservando a comparação integral dos snapshots e séries. A repetição completa passou. As quatro mensagens genéricas de falha interna da suíte final são esperadas nos testes preexistentes que injetam falhas de gravação para verificar rollback.
+
+Os testes não criaram fixtures no banco normal. A aplicação local ainda não tinha a migração de mídia do PR #2; foi aplicado apenas esse arquivo já existente, após revisar o plano. A comparação incluiu **1 usuário, 56 exercícios, 1 ficha, 1 item, 1 sessão, 1 exercício de sessão, 2 séries e 4 sessões de autenticação**, sem exibir dados pessoais ou credenciais. O MEDIA_ROOT do contêiner estava sem arquivos, antes/depois; não houve associação, upload, limpeza, conversão ou remoção de mídia/volume. Os novos campos de demonstração são opcionais; todas as colunas antigas permaneceram idênticas.
+
+A verificação estática do frontend executou `LastPerformance.tsx` com renderização React no servidor e utilizou o próprio cliente `api.ts`; o script temporário está em `.local/validation/performance-ui.mjs`, ignorado pelo Git. Isso verifica o HTML e o contrato de requisição, **não** a interação do hook/autosave, o foco, a reprodução de mídia ou a aparência em viewports. Não foram instaladas dependências ou ferramentas novas para contornar a indisponibilidade do navegador. O teste manual de falha apenas da rota de referência, preservando salvamento, continua no roteiro. Não houve benchmark de histórico grande, teste de aparelho físico, Safari/Firefox ou leitor de tela.
+
+Os comandos de validação terminaram; nenhum servidor auxiliar ou monitoramento novo ficou ativo. Serviços Compose existentes foram preservados. As limitações antigas de navegador nas etapas anteriores e a revisão visual efetuada na nuvem no PR #2 não devem ser confundidas com a validação desta entrega.
+
 ## Etapa 7 — grupos musculares e demonstrações
 
 Executada em **13/11/2026**, na branch `feat/exercise-groups-demonstrations`, criada a partir de `feat/workout-session-recording` (`5fccdcaf2e81a0e07d0c1fde788b2cd90542e03f`). O [PR #1](https://github.com/GustavoTc-Web/App-GymTc/pull/1) continuava aberto e não integrado na última conferência. O novo PR depende dele e tem sua branch como base. Não houve merge ou deploy.

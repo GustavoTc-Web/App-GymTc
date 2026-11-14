@@ -82,6 +82,12 @@ Leituras usam `prefetch_related` dos itens com `select_related("exercise")`, car
 
 No React, `Workouts.tsx` lista fichas e controla abertura, arquivamento e reativação. `WorkoutEditor.tsx` preserva o rascunho durante erros, usa IDs existentes e envia posições conforme a ordem visual. O catálogo existente recebe uma função de seleção no editor; opções e filtros continuam vindo da API. Os formulários de ficha e de busca são separados, sem forms aninhados. O contrato e o roteiro com duas contas estão em `workouts.md`.
 
+## Referência histórica durante a sessão
+
+A consulta somente de leitura `/api/workouts/sessions/{id}/last-performance/` reutiliza as origens já presentes em `SessionExercise`, sem novas tabelas/migrações. A view limita a sessão ao proprietário e `performance.py` seleciona em lote, por origem, a sessão concluída mais recente com alguma série realizada, encerrada até o início da sessão consultada. Exclui explicitamente a própria sessão. Usa até quatro consultas de dados com subconsulta correlacionada e prefetch, independentemente da quantidade de exercícios. O teste confirma seis consultas incluindo autenticação tanto para 1 quanto para 13 exercícios.
+
+O serializer acrescenta o ID somente de leitura `source_exercise`; origem nula não é reconstruída pelo nome. Repetições da mesma origem na ficha compartilham a referência; ocorrências anteriores permanecem separadas pelas posições, somente com séries realizadas. Cargas decimais, snapshots e mídias não são alterados. `LastPerformance.tsx` e seu hook mantêm referência/erro separados dos campos e da fila de salvamento de `SessionRunner.tsx`, preservando registro e demonstrações. O contrato, dependências dos PRs e roteiro estão em [last-performance.md](last-performance.md).
+
 ## Nome de exibição
 
 O nome reaproveita `accounts.User.first_name`, herdado de `AbstractUser` e presente na primeira migração com `max_length=150`. Não se criou um campo `display_name` duplicado, não se alterou o esquema e não houve preenchimento a partir do e-mail. O banco e o modelo continuam admitindo nomes vazios para preservar contas antigas e a criação administrativa de usuários; o cadastro público e a edição exigem um nome não vazio.

@@ -62,7 +62,7 @@ class SessionExerciseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SessionExercise
-        fields = ("id", "exercise_name", "muscle_group", "muscle_group_label", "equipment", "equipment_label", "position", "planned_sets", "repetitions_min", "repetitions_max", "sets", "demonstration_exercise")
+        fields = ("id", "source_exercise", "exercise_name", "muscle_group", "muscle_group_label", "equipment", "equipment_label", "position", "planned_sets", "repetitions_min", "repetitions_max", "sets", "demonstration_exercise")
         read_only_fields = fields
 
 

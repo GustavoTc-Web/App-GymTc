@@ -70,7 +70,7 @@ export default function ExerciseCatalog({ onSessionExpired, onSelect, selectionD
   return (
     <section className="exercise-catalog" aria-labelledby="exercises-title">
       <p className="eyebrow">CATÁLOGO</p>
-      {onSelect ? <h2 id="exercises-title">Adicionar exercícios</h2> : <h1 id="exercises-title" ref={title} tabIndex={-1}>Exercícios</h1>}
+      {onSelect ? <h2 id="exercises-title">Adicionar exercícios</h2> : <h1 id="exercises-title" className="page-title" ref={title} tabIndex={-1}>Exercícios</h1>}
       <p className="intro">Consulte os exercícios disponíveis. Escolha os critérios e toque em Buscar para aplicar.</p>
 
       <form className="exercise-filters" onSubmit={search} aria-label="Busca e filtros de exercícios">

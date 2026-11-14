@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from .models import SessionExercise, WorkoutSession
 from .session_serializers import EndSessionSerializer, ProgressSerializer, SessionSerializer, SessionSummarySerializer, StartSessionSerializer
 from .session_services import end_session, save_progress, start_session
+from .performance import last_performances
 
 
 def own_sessions(user):
@@ -62,3 +63,12 @@ class SessionDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         session = end_session(request.user, pk, serializer.validated_data)
         return session_response(request.user, session.pk)
+
+
+@method_decorator(never_cache, name="dispatch")
+@method_decorator(csrf_protect, name="dispatch")
+class LastPerformanceView(APIView):
+    def get(self, request, pk):
+        # Não carregar as séries atuais: são independentes da consulta histórica.
+        session = get_object_or_404(WorkoutSession.objects.filter(owner=request.user), pk=pk)
+        return Response({"references": last_performances(request.user, session)})
