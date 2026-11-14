@@ -13,7 +13,7 @@ from .session_services import end_session, save_progress, start_session
 
 def own_sessions(user):
     return WorkoutSession.objects.filter(owner=user).prefetch_related(Prefetch(
-        "exercises", queryset=SessionExercise.objects.prefetch_related("sets"),
+        "exercises", queryset=SessionExercise.objects.select_related("source_exercise").prefetch_related("sets"),
     ))
 
 

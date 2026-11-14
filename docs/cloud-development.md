@@ -1,5 +1,7 @@
 # Desenvolvimento remoto e Codex na nuvem
 
+Atualização em **13/11/2026**: grupos e demonstrações foram validados com **123 testes**, build, Chromium em desktop/celular simulado e volume persistente de mídia. A branch depende do PR #1. Consulte [validation.md](validation.md) e [o guia de mídia/atualização no Admin](exercise-demonstrations.md). Os registros abaixo preservam as etapas anteriores.
+
 Atualização em **12/11/2026**: a etapa de sessões foi implementada e validada no ambiente Cloud anexado, usando o Compose existente e PostgreSQL isolado. A suíte completa passou com **110 testes**, e Chromium validou desktop/celular simulado. Resultados e limites estão em [validation.md](validation.md). As seções de preparação abaixo registram a receita e o estado da preparação original de 11/11/2026; não representam um bloqueio para a execução atual.
 
 ## Estado desta preparação

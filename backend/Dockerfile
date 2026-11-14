@@ -7,7 +7,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir --require-hashes -r requirements.txt \
-    && useradd --create-home app
+    && useradd --create-home app \
+    && mkdir -p /data/media \
+    && chown app:app /data/media
 COPY --chown=app:app . .
 USER app
 

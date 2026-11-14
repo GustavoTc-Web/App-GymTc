@@ -4,6 +4,7 @@ from .models import Exercise
 
 
 class ExerciseSerializer(serializers.ModelSerializer):
+    has_demonstration = serializers.BooleanField(read_only=True)
     muscle_group_label = serializers.CharField(
         source="get_muscle_group_display",
         read_only=True,
@@ -22,5 +23,6 @@ class ExerciseSerializer(serializers.ModelSerializer):
             "muscle_group_label",
             "equipment",
             "equipment_label",
+            "has_demonstration",
         )
         read_only_fields = fields

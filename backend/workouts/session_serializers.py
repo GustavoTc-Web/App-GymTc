@@ -52,10 +52,17 @@ class SessionSetSerializer(serializers.ModelSerializer):
 
 class SessionExerciseSerializer(serializers.ModelSerializer):
     sets = SessionSetSerializer(many=True, read_only=True)
+    demonstration_exercise = serializers.SerializerMethodField()
+
+    def get_demonstration_exercise(self, obj):
+        source = obj.source_exercise
+        if source is None:
+            return None
+        return {"id": source.pk, "name": source.name, "has_demonstration": source.has_demonstration}
 
     class Meta:
         model = SessionExercise
-        fields = ("id", "exercise_name", "muscle_group", "muscle_group_label", "equipment", "equipment_label", "position", "planned_sets", "repetitions_min", "repetitions_max", "sets")
+        fields = ("id", "exercise_name", "muscle_group", "muscle_group_label", "equipment", "equipment_label", "position", "planned_sets", "repetitions_min", "repetitions_max", "sets", "demonstration_exercise")
         read_only_fields = fields
 
 

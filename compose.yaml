@@ -21,6 +21,7 @@ services:
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Defina DJANGO_SECRET_KEY no .env}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      DJANGO_MEDIA_ROOT: /data/media
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB no .env}
@@ -30,6 +31,7 @@ services:
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
     volumes:
       - ./backend:/app
+      - exercise_media:/data/media
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -58,3 +60,4 @@ services:
 volumes:
   postgres_data:
   frontend_node_modules:
+  exercise_media:

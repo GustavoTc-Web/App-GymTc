@@ -1,5 +1,9 @@
 # Catálogo de exercícios
 
+## Atualização — grupos e demonstrações (13/11/2026)
+
+Catálogo e seletor agora usam seções por grupo, inicialmente recolhidas, com contagens filtradas, subdivisões de **Pernas** e linhas compactas no seletor. A API acrescenta `has_demonstration` aos exercícios e `muscle_group_sections` aos metadados, mantendo códigos, rótulos e lista completa. Os GETs autenticados `/api/exercises/{id}/demonstration/` e `/api/exercises/{id}/media/` entregam conteúdo somente quando solicitado. Veja [decisões, contrato, persistência, migração e roteiro no Admin](exercise-demonstrations.md) e os [resultados atuais](validation.md). As seções anteriores abaixo registram a entrega inicial; suas referências a cartões, serializer intacto, ausência de migração ou de navegador descrevem aquela etapa.
+
 ## Escopo e estado atual
 
 A entrega adiciona a tela protegida **Exercícios**, a navegação junto de **Meus treinos**, busca e filtros no banco e um endpoint de opções de classificação. Preserva modelo, Admin, serializer, migração e exercícios cadastrados manualmente. Nenhum dado foi inserido automaticamente no catálogo e nenhuma dependência nova foi instalada.
