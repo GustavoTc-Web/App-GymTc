@@ -21,5 +21,5 @@ class ExerciseAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         widget = DemonstrationFileInput(attrs={"accept": ".gif,.mp4,.webm"})
-        widget.media_url = reverse("exercise-media", args=[self.instance.pk]) if self.instance.pk else ""
+        widget.media_url = reverse("admin:exercises_exercise_demonstration_preview_media", args=[self.instance.pk]) if self.instance.pk else ""
         self.fields["demonstration_file"].widget = widget

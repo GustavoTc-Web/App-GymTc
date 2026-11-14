@@ -6,6 +6,8 @@ Aplicação de academia em desenvolvimento, com interface pensada para celular. 
 
 Durante o treino, cada exercício pode consultar **Último treino**, uma referência histórica compacta com data, carga e repetições das séries realizadas, pelo ID de origem e somente do próprio usuário. A consulta é em lote e não preenche os campos atuais. Sem histórico elegível aparece **Primeiro registro deste exercício**; sem vínculo de origem ou em falha de rede, a indisponibilidade é explicada. Regras, dependência dos PRs #1/#2 e roteiro estão em [docs/last-performance.md](docs/last-performance.md).
 
+No Admin, demonstrações podem ser organizadas como **Permissão pendente**, sem créditos obrigatórios, com prévia restrita a administradores com acesso ao exercício. **Uso autorizado** exige origem e licença/permissão verificadas pelo administrador. Pendentes não aparecem como demonstração no app e suas rotas de detalhes/arquivos retornam 404 para usuários comuns. A migração `exercises/0003` deixa **todas as mídias anteriores pendentes**, preservando arquivos e créditos; revise antes de autorizar. Veja [atualização e teste no notebook](docs/exercise-demonstrations.md#atualizar-no-notebook).
+
 ## Requisitos e versões
 
 Instale o Docker Desktop com contêineres Linux e Docker Compose 2.20 ou superior. Não é necessário instalar Python, Node ou PostgreSQL na máquina para usar o Compose.
