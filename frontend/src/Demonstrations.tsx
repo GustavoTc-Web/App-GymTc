@@ -20,10 +20,19 @@ export function DemonstrationButton({ exercise, onSessionExpired }: {
   exercise: DemonstrationExercise | null; onSessionExpired: () => void
 }) {
   const open = useContext(DemonstrationContext)
-  if (!exercise?.has_demonstration) return null
-  return <button type="button" className="button button--secondary demonstration-button"
-    aria-haspopup="dialog" aria-label={`Ver execução de ${exercise.name}`}
-    onClick={event => open({ exercise, trigger: event.currentTarget, onSessionExpired })}>Ver execução</button>
+  const unavailableId = useId()
+  const available = Boolean(exercise?.has_demonstration)
+  return <span className="demonstration-action">
+    <button type="button" className="button button--secondary demonstration-button" disabled={!available}
+      aria-haspopup="dialog" aria-label={exercise ? `Ver execução de ${exercise.name}` : 'Ver execução deste exercício'}
+      aria-describedby={!available ? unavailableId : undefined}
+      onClick={event => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (exercise?.has_demonstration) open({ exercise, trigger: event.currentTarget, onSessionExpired })
+      }}>Ver execução</button>
+    {!available && <span id={unavailableId} className="demonstration-unavailable">Demonstração ainda não cadastrada</span>}
+  </span>
 }
 
 function DemonstrationModal({ selection, onDismiss }: { selection: Selection; onDismiss: () => void }) {
@@ -98,7 +107,10 @@ function DemonstrationModal({ selection, onDismiss }: { selection: Selection; on
         </div>
         }
       {media.description && <p className="execution-description">{media.description}</p>}
-      <dl className="media-credits"><dt>Origem</dt><dd>{media.source}</dd><dt>Licença/permissão</dt><dd>{media.license}</dd></dl>
+      {(media.source || media.license) && <dl className="media-credits">
+        {media.source && <><dt>Origem</dt><dd>{media.source}</dd></>}
+        {media.license && <><dt>Licença/permissão</dt><dd>{media.license}</dd></>}
+      </dl>}
     </>}
     <button type="button" className="button button--secondary" onClick={close}>Fechar janela</button>
   </dialog>

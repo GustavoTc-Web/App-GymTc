@@ -1,0 +1,71 @@
+// Verificação de HTML real do React; não substitui interação/reprodução no navegador.
+// Execute: node --experimental-strip-types tests/demonstrations.mjs, em frontend/.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { transformWithOxc } from 'vite'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const require = createRequire(resolve(root, 'package.json'))
+const compiled = new Map()
+async function compile(name) {
+  if (compiled.has(name)) return compiled.get(name)
+  const source = await readFile(resolve(root, `src/${name}.tsx`), 'utf8')
+  let { code } = await transformWithOxc(source, `${name}.tsx`, { jsx: { runtime: 'automatic' } })
+  const matches = [...code.matchAll(/from ["']([^"']+)["']/g)]
+  for (const match of matches) {
+    const dependency = match[1]
+    const url = dependency === './api' ? pathToFileURL(resolve(root, 'src/api.ts')).href
+      : dependency.startsWith('./') ? await compile(dependency.slice(2))
+      : pathToFileURL(require.resolve(dependency)).href
+    code = code.replace(match[0], `from ${JSON.stringify(url)}`)
+  }
+  const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+  compiled.set(name, url)
+  return url
+}
+
+const { DemonstrationButton } = await import(await compile('Demonstrations'))
+const { default: ExerciseGroups } = await import(await compile('ExerciseGroups'))
+const base = { id: 1, name: 'Padrão de teste', has_demonstration: true }
+const renderButton = exercise => renderToStaticMarkup(createElement(DemonstrationButton, { exercise, onSessionExpired() {} }))
+const available = renderButton(base)
+assert(available.includes('Ver execução'))
+assert(available.includes('type="button"'))
+assert(available.includes('aria-haspopup="dialog"'))
+assert(!available.includes('disabled'))
+assert(!available.includes('Demonstração ainda não cadastrada'))
+for (const exercise of [{ ...base, has_demonstration: false }, null]) {
+  const html = renderButton(exercise)
+  assert(html.includes('Ver execução'))
+  assert(html.includes('disabled=""'))
+  assert(html.includes('Demonstração ainda não cadastrada'))
+  const describedBy = html.match(/aria-describedby="([^"]+)"/)[1]
+  assert(html.includes(`id="${describedBy}"`))
+  assert(!html.includes('<form'))
+}
+
+const exercises = [
+  { ...base, muscle_group: 'chest', muscle_group_label: 'Peito', equipment: 'dumbbell', equipment_label: 'Halteres' },
+  { ...base, id: 2, name: 'Sem mídia', has_demonstration: false, muscle_group: 'back', muscle_group_label: 'Costas', equipment: 'barbell', equipment_label: 'Barra' },
+]
+const metadata = { muscle_groups: [{ value: 'chest', label: 'Peito' }, { value: 'back', label: 'Costas' }], equipment: [], muscle_group_sections: [] }
+const before = JSON.stringify({ exercises, metadata })
+for (const picker of [false, true]) {
+  const html = renderToStaticMarkup(createElement(ExerciseGroups, {
+    exercises, metadata, filtered: true, selectionDisabled: false, onSessionExpired() {},
+    ...(picker ? { onSelect() {} } : {}),
+  }))
+  assert.equal((html.match(/class="exercise-row"/g) || []).length, 2)
+  assert.equal((html.match(/>Ver execução<\/button>/g) || []).length, 2)
+  assert.equal((html.match(/>Adicionar<\/button>/g) || []).length, picker ? 2 : 0)
+  assert(html.includes('Demonstração ainda não cadastrada'))
+  assert(html.includes('Peito') && html.includes('Costas'))
+  if (picker) assert(html.indexOf('>Adicionar</button>') < html.indexOf('>Ver execução</button>'))
+}
+assert.equal(JSON.stringify({ exercises, metadata }), before)
+console.log('PASS: botões disponíveis/indisponíveis/origem nula, labels, type=button, catálogo/seletor compactos e dados preservados. Sem validação visual ou de teclado.')

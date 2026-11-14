@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from .media import demonstration_upload_to, validate_demonstration_file, validate_demonstration_url
@@ -68,6 +69,9 @@ class Exercise(models.Model):
 
     @property
     def has_demonstration(self):
+        if (settings.DEBUG and settings.ALLOW_PENDING_DEMONSTRATIONS
+                and self.media_review_status == self.MediaReviewStatus.PENDING):
+            return bool(self.demonstration_file or self.demonstration_url)
         # Também falha de forma fechada se alguém ignorar full_clean()/Admin.
         return bool(
             self.media_review_status == self.MediaReviewStatus.AUTHORIZED

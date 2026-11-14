@@ -189,6 +189,11 @@ fieldset:disabled .button { background: var(--color-disabled); color: var(--colo
 .exercise-row h3 { margin: 0; font-size: 16px; line-height: 1.4; }
 .exercise-row p { margin: 2px 0 0; }
 .exercise-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.demonstration-action { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+.demonstration-unavailable { max-width: 24ch; font-size: 12px; line-height: 1.4; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.demonstration-button:disabled { cursor: not-allowed; }
+.session-exercise-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; }
+.session-exercise-heading h3 { flex: 1 1 180px; }
 .exercise-row .button { padding: 8px 12px; min-height: 44px; font-size: 14px; }
 .group-empty { padding: 0 16px 12px; }
 .demonstration-modal { background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: 16px; width: min(680px, calc(100% - 24px)); max-height: calc(100dvh - 32px); padding: 20px; overflow: auto; }

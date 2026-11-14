@@ -9,6 +9,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
+# Opt-in local. A política de mídia também exige DEBUG; não publica rascunhos em produção.
+ALLOW_PENDING_DEMONSTRATIONS = os.environ.get("DJANGO_ALLOW_PENDING_DEMONSTRATIONS", "false").lower() == "true"
 if not SECRET_KEY or SECRET_KEY == "SUBSTITUA_POR_UMA_CHAVE_ALEATORIA":
     raise ImproperlyConfigured("Defina DJANGO_SECRET_KEY no ambiente.")
 

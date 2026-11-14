@@ -31,13 +31,13 @@ export default function ExerciseGroups({ exercises, metadata, filtered, onSelect
 
   const countLabel = (count: number) => `${count} ${count === 1 ? 'exercício' : 'exercícios'}`
   function rows(group: Group) {
-    return group.exercises.length === 0 ? <p className="secondary group-empty">Nenhum exercício ativo neste grupo.</p> : <ul className={`exercise-list ${onSelect ? 'exercise-list--compact' : ''}`}>
-      {group.exercises.map(exercise => <li key={exercise.id} className={onSelect ? 'exercise-row' : 'exercise-card'}>
+    return group.exercises.length === 0 ? <p className="secondary group-empty">Nenhum exercício ativo neste grupo.</p> : <ul className="exercise-list exercise-list--compact">
+      {group.exercises.map(exercise => <li key={exercise.id} className="exercise-row">
         <div className="exercise-info"><h3>{exercise.name}</h3><p className="secondary">{exercise.equipment_label}</p></div>
         <div className="exercise-row-actions">
-          <DemonstrationButton exercise={exercise} onSessionExpired={onSessionExpired} />
           {onSelect && <button type="button" className="button button--secondary" disabled={selectionDisabled}
             onClick={() => onSelect(exercise)} aria-label={`Adicionar ${exercise.name} à ficha`}>Adicionar</button>}
+          <DemonstrationButton exercise={exercise} onSessionExpired={onSessionExpired} />
         </div>
       </li>)}
     </ul>

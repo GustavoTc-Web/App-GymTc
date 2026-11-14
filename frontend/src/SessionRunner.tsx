@@ -187,8 +187,10 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
         <legend className="sr-only">Registro das séries</legend>
         <ol className="planned-items">
           {session.exercises.map(exercise => <li className="planned-item" key={exercise.id}>
-            <h3>{exercise.position}. {exercise.exercise_name}</h3>
-            <DemonstrationButton exercise={exercise.demonstration_exercise} onSessionExpired={onSessionExpired} />
+            <div className="session-exercise-heading">
+              <h3>{exercise.position}. {exercise.exercise_name}</h3>
+              <DemonstrationButton exercise={exercise.demonstration_exercise} onSessionExpired={onSessionExpired} />
+            </div>
             <p className="secondary">{exercise.equipment_label} · Previsto: {exercise.planned_sets} séries de {exercise.repetitions_min}–{exercise.repetitions_max} repetições</p>
             <LastPerformance sourceId={exercise.source_exercise} reference={exercise.source_exercise === null ? undefined : references[exercise.source_exercise]}
               loading={referencesLoading} failed={referencesFailed} repeated={(sourceCounts.get(exercise.source_exercise ?? -1) ?? 0) > 1} />

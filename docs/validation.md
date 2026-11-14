@@ -1,5 +1,30 @@
 # Registro de validação
 
+## Etapa 10 — demonstrações pendentes no desenvolvimento local
+
+Branch `feat/local-pending-demonstrations`, criada da **main atual** em `c01ac30c58e19caa01d8dfa321f03fc1c0e8bbcf`, com os PRs #1–#4 já integrados. As duas solicitações incompletas/interrompidas anteriores não geraram commits; a implementação segue o pedido de modo local explícito. Código/documentação/instruções foram inspecionados, não havia alterações locais rastreadas nem AGENTS.md. Nenhum merge/deploy foi executado nesta tarefa.
+
+| Verificação realmente executada | Resultado |
+| --- | --- |
+| Testes pertinentes de demonstrações locais/revisão/entrega | **36 testes aprovados**, incluindo 8 novos |
+| Suíte completa, todos os aplicativos | **164 testes aprovados em 36,120 s**, em banco isolado criado/removido pelo Django |
+| Django `check --database default`, `makemigrations --check --dry-run` e `migrate --check` | Sem problemas/0 silenced, sem mudanças de modelo ou migração pendente |
+| `npm run build` | TypeScript/Vite aprovados, 27 módulos |
+| `frontend/tests/demonstrations.mjs` no host e no contêiner frontend | HTML real do React aprovado: habilitado/desabilitado/origem nula, labels, aria-describedby, type=button, catálogo/seletor compactos, ordem Adicionar/Ver execução e dados preservados |
+| GIF e MP4 sintéticos reais | Padrões de cores 32×32, dois frames, gerados e **decodificados com sucesso**; 1.447 bytes GIF e 2.001 bytes MP4/H.264; bytes completos e Range entregues nos testes |
+| Compose e ativação real | `config --quiet` aprovado; recriado somente o backend com DEBUG=true e ALLOW_PENDING_DEMONSTRATIONS=true; backend/db saudáveis e frontend em execução |
+| Preservação antes/depois da ativação | Contagens e hashes de todos os registros dos oito modelos/tabelas e do arquivo de mídia existente permaneceram idênticos; nenhum status/crédito preenchido ou alterado |
+| Leitura em processo da mídia real já cadastrada | Pendente: detalhes 200, arquivo GIF 200 e 180.656 bytes; identidade comum não persistida fornecida pelo APIRequestFactory, sem criar sessão/usuário ou alterar o registro |
+| Acesso ao navegador | Host direto indisponível; mesmo após o usuário deixar GymTC ativo no Edge, a ferramenta bloqueou a seleção da janela por não conseguir confirmar a URL com segurança |
+
+Os novos testes em `exercises/test_local_demonstrations.py` usam POST multipart real do Admin com CSRF, salvam GIF e MP4 como pending sem créditos e confirmam disponibilidade imediata para usuário comum no catálogo, ficha, sessão, detalhes e arquivo. A matriz DEBUG/opção confirma que **ambos** são necessários; autorizado com créditos continua disponível fora do modo local. Também cobre ausência de mídia/status inválido, autenticação/CSRF mantidos, links/provedores, validações e exigências do Admin para autorizar, help text condicional e leitura sem mutação de ficha/sessão/séries/revisão.
+
+O teste de HTML não executa clique, foco, playback ou layout de navegador. O cliente de testes de arquivo consome os streams; uma primeira execução identificou fechamento indevido da conexão transacional pelo fechamento manual de respostas no próprio teste, corrigido antes das execuções aprovadas. Os logs 403/404/405 e as quatro mensagens genéricas de erro de banco da suíte são respostas/falhas simuladas esperadas pelos testes, não falhas da execução final.
+
+Os fixtures próprios estão codificados em `local_media_fixtures.py`, sem conteúdo técnico de exercício ou atribuições inventadas. O codificador `imageio-ffmpeg 0.6.0` foi instalado **somente em .local/validation/media-tools**, ignorado pelo Git, para gerar/decodificar os arquivos; não há nova dependência do app, lock alterado ou necessidade dele para executar os testes. Nenhum fixture foi associado ao catálogo normal. O banco normal manteve **1 usuário, 5 sessões de autenticação, 56 exercícios, 1 ficha, 1 item, 1 sessão de treino, 1 exercício de sessão, 2 séries e 1 arquivo de mídia**.
+
+**Limite de aceitação visual:** a janela foi identificada pelo título GymTC após a ajuda do usuário, mas `cua.getApp` encerrou a automação por não conseguir validar a URL atual. Não se tentou contornar a proteção. **Modal, reprodução/fechamento reais no navegador, navegação por teclado e celular simulado não foram validados nesta tarefa.** A decodificação dos arquivos, o HTML e a leitura em processo da mídia existente não substituem esse teste. A prévia administrativa e o fluxo do app têm roteiro manual em [local-demonstrations.md](local-demonstrations.md). Nenhum servidor auxiliar ou monitoramento novo ficou ativo; apenas o backend Compose já existente foi recriado para carregar a opção solicitada.
+
 ## Etapa 9 — revisão de permissão e rascunhos de demonstração
 
 Executada em **14/11/2026**, na branch `feat/demonstration-permission-review`, criada sobre `origin/feat/last-exercise-performance` em `fec50bffb5fb37e6c01457268501e43016b72d30`. Os PRs #1/#2/#3 estavam abertos; o novo PR usa a branch do #3 como base. A dependência incremental e a atualização no notebook estão em [exercise-demonstrations.md](exercise-demonstrations.md). Instruções/documentação/código foram inspecionados antes das alterações; não há AGENTS.md no checkout.
