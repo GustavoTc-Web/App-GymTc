@@ -81,6 +81,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = `GymTC · ${user ? (page === 'exercicios' ? 'Exercícios' : 'Meus treinos') : page === 'cadastro' ? 'Criar conta' : 'Entrar'}`
+    // Mantém o destino acessível após a navegação; o CSS distingue título de controle.
     if (user && page !== 'exercicios') pageTitle.current?.focus()
   }, [user?.id, page])
 
@@ -163,7 +164,7 @@ export default function App() {
             <section className="workouts" aria-labelledby="workouts-title" hidden={page === 'exercicios'}>
             <p className="eyebrow">SEU ESPAÇO</p>
             <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
-            <h1 id="workouts-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
+            <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
             <NameEditor user={user} disabled={loggingOut} onSaved={updatedUser => {
               sessionVersion.current += 1
               setUser(current => current?.id === updatedUser.id ? updatedUser : current)

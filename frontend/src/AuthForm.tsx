@@ -60,7 +60,7 @@ export default function AuthForm({ mode, initialEmail, onLogin, onRegistered }: 
   return (
     <section className="auth-card" aria-labelledby="auth-title">
       <p className="eyebrow">UM TREINO DE CADA VEZ</p>
-      <h1 id="auth-title" ref={title} tabIndex={-1}>{registering ? 'Crie sua conta' : 'Bom ter você aqui.'}</h1>
+      <h1 id="auth-title" className="page-title" ref={title} tabIndex={-1}>{registering ? 'Crie sua conta' : 'Bom ter você aqui.'}</h1>
       <p className="intro">{registering ? 'Dê o primeiro passo para acompanhar sua evolução.' : 'Entre para acessar seu espaço de treinos.'}</p>
       {message && <div className="notice notice--error" role="alert" tabIndex={-1} ref={alert}>{message}</div>}
 

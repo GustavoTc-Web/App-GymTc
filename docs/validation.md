@@ -1,5 +1,17 @@
 # Registro de validação
 
+## Ajuste de foco nos títulos de página — 14/11/2026
+
+Correção na branch `feat/last-exercise-performance`, mantendo o trabalho do PR #3. `App.tsx` transfere o foco para o h1 de Meus treinos ao entrar/trocar de página; AuthForm e ExerciseCatalog fazem o mesmo para seus títulos. O navegador pode manter a indicação de `:focus-visible` da interação anterior (inclusive um campo de login). Como a regra global também seleciona `[tabindex="-1"]`, ela desenhava o contorno na caixa inteira do h1. A regra anterior `h1:focus:not(:focus-visible)` não cobria esse caso.
+
+Os três títulos de página receberam a classe `page-title`. A exceção `h1.page-title[tabindex="-1"]:focus` remove somente o outline desses títulos, independentemente da heurística de modalidade. Os efeitos de foco, refs e `tabIndex=-1` foram preservados, assim como a proteção contra focar Meus treinos quando sua seção está oculta. Não há blur, alteração da ordem de Tab ou supressão global de foco. A regra original de `:focus-visible` permanece idêntica para links, botões, campos, selects, textarea, summary e demais alvos programáticos, incluindo avisos de erro e o título do editor.
+
+Verificações executadas: inspeção dos caminhos de login/retomada de sessão/navegação, revisão do diff, `git diff --check` e `npm run build` (TypeScript/Vite, 27 módulos), todos sem problemas. Não foram alterados backend, dados, dependências ou migrações; a suíte Django não foi repetida para uma correção localizada de apresentação.
+
+**Limitação de validação interativa:** o inventário encontrou o Edge como aplicativo Windows, mas o acesso ao navegador dedicado estava indisponível. A tentativa de selecionar a janela foi interrompida pela ferramenta porque não conseguiu confirmar a URL atual com segurança para aplicar sua política. A automação foi encerrada, sem contornar a proteção. Login completo, recarga, alternância Exercícios/Meus treinos e navegação por Tab **não foram exercitados no navegador nesta correção**.
+
+Roteiro manual pendente: entrar por mouse e por Enter no formulário; recarregar autenticado; alternar Exercícios/Meus treinos por mouse e teclado; confirmar títulos sem contorno grande e foco posicionado no título. Ao pressionar Tab/Shift+Tab, links, botões, campos, selects e seções expansíveis devem continuar com foco visível. Confira também um erro de formulário e o editor de ficha, cujos indicadores de foco foram preservados.
+
 ## Etapa 8 — referência do último desempenho por exercício
 
 Executada em **14/11/2026**, na branch `feat/last-exercise-performance`, criada sobre `origin/feat/exercise-groups-demonstrations` em `cb6b7cce55795a40076f36503dcb3a0ce3b80f79`. Os PRs #1 e #2 estavam abertos, sem merge; a base do novo PR é a branch do #2. Dependência explícita **#1 → #2 → esta entrega**, documentada em [last-performance.md](last-performance.md). Não havia AGENTS.md no checkout. Nenhum merge/deploy foi executado.
