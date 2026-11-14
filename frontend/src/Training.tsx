@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Workouts from './Workouts'
 import SessionRunner, { duration, sessionDate } from './SessionRunner'
+import ShareCompletion from './ShareCompletion'
 import { ApiError, getCurrentSession, getSessionHistory, getWorkoutSession, isSessionExpired, startWorkoutSession } from './api'
 import type { SessionSummary, Workout, WorkoutSession } from './api'
 
@@ -13,6 +14,7 @@ export default function Training({ disabled, onSessionExpired }: Props) {
   const [notice, setNotice] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [historyVersion, setHistoryVersion] = useState(0)
+  const [completedId, setCompletedId] = useState<number | null>(null)
   const keys = useRef(new Map<number, string>())
   const starting = useRef(false)
   const mounted = useRef(true)
@@ -54,8 +56,10 @@ export default function Training({ disabled, onSessionExpired }: Props) {
     {loading && <p role="status">Verificando treino em andamento…</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button className="button button--secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div>}
     {notice && <p className="notice notice--success" role="status">{notice}</p>}
+    {completedId !== null && <ShareCompletion key={completedId} sessionId={completedId} onSessionExpired={onSessionExpired} />}
     {current && <SessionRunner key={current.id} session={current} disabled={disabled} onSessionExpired={onSessionExpired} onEnded={result => {
       setCurrent(null)
+      setCompletedId(result.status === 'completed' ? result.id : null)
       setNotice(result.status === 'completed' ? 'Treino concluído e salvo no histórico.' : 'Treino cancelado. Ele não conta como concluído.')
       setHistoryVersion(value => value + 1)
     }} />}
@@ -116,6 +120,7 @@ function SessionHistory({ version, onSessionExpired }: { version: number; onSess
         <p>{sessionDate(session.started_at)} · Duração: {duration(session.duration_seconds)}</p>
         <button type="button" className="button button--secondary" disabled={busy} aria-expanded={open === session.id} aria-controls={`session-detail-${session.id}`} onClick={() => void show(session.id)}>{busy ? 'Carregando…' : open === session.id ? 'Fechar detalhes' : 'Ver detalhes'}<span className="sr-only"> {session.workout_name}</span></button>
         {open === session.id && details[session.id] && <div id={`session-detail-${session.id}`}>
+          <ShareCompletion sessionId={session.id} onSessionExpired={onSessionExpired} />
           {details[session.id].exercises.map(exercise => <div key={exercise.id}>
             <h4>{exercise.position}. {exercise.exercise_name}</h4>
             <p className="secondary">{exercise.equipment_label} · Previsto: {exercise.planned_sets} × {exercise.repetitions_min}–{exercise.repetitions_max} repetições</p>

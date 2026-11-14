@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -11,6 +12,13 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
 # Opt-in local. A política de mídia também exige DEBUG; não publica rascunhos em produção.
 ALLOW_PENDING_DEMONSTRATIONS = os.environ.get("DJANGO_ALLOW_PENDING_DEMONSTRATIONS", "false").lower() == "true"
+APP_PUBLIC_ORIGIN = os.environ.get("APP_PUBLIC_ORIGIN", "").rstrip("/")
+if APP_PUBLIC_ORIGIN:
+    origin = urlsplit(APP_PUBLIC_ORIGIN)
+    if origin.scheme not in ("http", "https") or not origin.netloc or origin.path or origin.query or origin.fragment or origin.username or origin.password:
+        raise ImproperlyConfigured("APP_PUBLIC_ORIGIN deve conter somente esquema, host e porta opcional.")
+    if not DEBUG and origin.scheme != "https":
+        raise ImproperlyConfigured("APP_PUBLIC_ORIGIN exige HTTPS fora do desenvolvimento.")
 if not SECRET_KEY or SECRET_KEY == "SUBSTITUA_POR_UMA_CHAVE_ALEATORIA":
     raise ImproperlyConfigured("Defina DJANGO_SECRET_KEY no ambiente.")
 
@@ -116,7 +124,7 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "register": "5/hour"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "register": "5/hour", "group_invites": "60/hour"},
     # Não confiar em X-Forwarded-For enviado pelo cliente. Ver docs de produção.
     "NUM_PROXIES": 0,
 }

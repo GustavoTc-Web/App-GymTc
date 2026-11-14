@@ -20,7 +20,7 @@ O navegador usa URL relativa. Os nomes `backend` e `db` são resolvidos pelos se
 | `accounts` | Identidade, usuários e autenticação web | Usuário existente, admin, endpoints de sessão, serializers e testes |
 | `exercises` | Catálogo e demonstrações atuais | Grupos visuais via metadados, mídia opcional no Admin, volume persistente e entrega autenticada sob demanda |
 | `workouts` | Fichas, execução e histórico privados | Workout, WorkoutExercise, WorkoutSession, SessionExercise, SessionSet; API, editor, registro e histórico |
-| `challenges` | Futuros grupos, participação e desafios | Somente o módulo registrado |
+| `challenges` | Grupos privados e futuros desafios | PrivateGroup, GroupMembership, GroupInvite e GroupActivity; sessão/CSRF, convites e consentimento explícito |
 
 `config` contém configurações, rotas e saúde; não é uma camada genérica de negócio. As regras futuras devem ficar próximas de seus modelos e endpoints, extraindo funções quando houver uma necessidade concreta. Relações com usuários usarão `settings.AUTH_USER_MODEL`.
 
@@ -130,7 +130,7 @@ Convenções configuráveis por exercício (assistência, libras etc.), identifi
 
 ### React e persistência
 
-`Training.tsx` compõe fichas, sessão em andamento e histórico na área Meus treinos. `SessionRunner.tsx` mantém os campos e uma fila de salvamento no servidor após 800 ms sem edição, além do botão manual. `api.ts` reutiliza sessão e CSRF por mesma origem. Erros mantêm o rascunho e oferecem nova tentativa; respostas não substituem edições feitas durante uma gravação. Ao recarregar, a tela reconstrói os campos pelos registros salvos. Navegar para Exercícios mantém o componente de treino montado, conservando os campos.
+`Training.tsx` compõe fichas, sessão em andamento e histórico na área Meus treinos. `SessionRunner.tsx` mantém os campos e uma fila de salvamento no servidor após 800 ms sem edição, além do botão manual. `api.ts` reutiliza sessão e CSRF por mesma origem. Erros mantêm o rascunho e oferecem nova tentativa; respostas não substituem edições feitas durante uma gravação. Ao recarregar, a tela reconstrói os campos pelos registros salvos. Navegar para Exercícios ou Grupos mantém o componente de treino montado, conservando os campos e o salvamento.
 
 Os estados de pendente, salvando, salvo e falha são explícitos. Finalização aguarda o último salvamento; cancelamento pede confirmação que informa o descarte de campos locais ainda não salvos. Não há persistência local/offline nem garantia para alterações ainda pendentes ao fechar a página ou expirar a autenticação. O histórico contém somente concluídos, com data, duração e detalhes incluindo séries não realizadas. Veja o [contrato, explicação dos modelos e roteiro manual](sessions.md).
 
@@ -142,13 +142,13 @@ Ao receber referências a ficha, exercício privado ou sessão, o servidor deve 
 
 No catálogo inicial, exercícios administrados podem ser lidos por todos os usuários autenticados, enquanto fichas e execuções são privadas. Caso haja exercícios personalizados no futuro, adicionar proprietário e escopo explícito, com as mesmas verificações de acesso.
 
-### Grupos e desafios futuros
+### Grupos privados implementados; desafios futuros
 
-Proposta para `challenges`: `PrivateGroup`, `GroupMembership` com papel e estado, `Challenge` e `ChallengeParticipation`. O nome do grupo distingue o recurso de produto de `auth.Group`, usado apenas pelas permissões administrativas do Django. Convites, aceitação, saída e remoção serão regras próprias.
+`challenges` contém `PrivateGroup` (responsável, nome/descrição, encerramento), `GroupMembership` (participação única), `GroupInvite` (hash do token, validade/revogação) e `GroupActivity` (conclusão explicitamente compartilhada). A migração `0001_initial` é aditiva; não altera tabelas pessoais nem mídias. Não se confunde com `auth.Group`, usado pelas permissões administrativas. Criação, aceitação, administração e compartilhamento usam transações/locks de grupo e restrições de unicidade. Convites usam origem configurada e token no fragmento; prévia não cria participação. Detalhes e lista paginada são somente para membros. Veja [modelos, regras, endpoints, dependência do PR #5 e roteiro](groups.md).
 
 **Ser membro de um grupo não concede acesso ao histórico individual.** As consultas de fichas, sessões e séries continuam limitadas ao proprietário, mesmo entre membros do mesmo grupo. Também não conceder `is_staff` ou permissões administrativas por participação em grupos.
 
-Se um desafio precisar de dados pessoais, criar uma concessão explícita e revogável de compartilhamento, vinculada ao usuário, ao grupo/desafio e ao escopo necessário: por exemplo, somente uma sessão escolhida ou um resumo específico de participação. Validar associação ativa e concessão no servidor. A visibilidade do desafio não permite navegar no restante do histórico. Definir como saída/revogação afeta os dados compartilhados antes de implementar o recurso.
+Compartilhar exige escolher uma sessão própria concluída e um grupo do qual a pessoa participa, confirmando no formulário. Apenas nome de exibição e data de conclusão são expostos; nem ID da sessão, nome da ficha ou séries/cargas saem na resposta. Nenhum treino antigo é publicado automaticamente. Saída/remoção retira as publicações desse usuário no grupo e corta acesso; treinos pessoais permanecem. Encerramento revoga convites e retira atividades. O responsável não pode sair com outros membros; pode encerrar com confirmação. Desafios/metas continuam futuros e precisarão de consentimento/escopo próprios.
 
 ## Sequência das próximas etapas
 
@@ -156,10 +156,10 @@ Se um desafio precisar de dados pessoais, criar uma concessão explícita e revo
 2. Catálogo mínimo e fichas com prescrição de séries/repetições, autenticação e isolamento: implementados. Revisar a experiência antes de ampliar o domínio.
 3. Sessões, registro por série, retomada, cancelamento e histórico simples: implementados com testes de integridade e preservação histórica.
 4. Evolução e comparações: futuras, após definir unidade, convenção e contexto de carga por exercício.
-5. Metas e grupos/desafios privados, após definir e testar consentimento e visibilidade.
+5. Grupos privados com convites e conclusão por consentimento: implementados. Metas/desafios continuam futuros, com escopo e privacidade a definir.
 6. PWA instalável e decisões de cache/sincronização em etapa própria, sem presumir suporte offline.
 
-Não estão implementados gráficos, pontuação, grupos, IA, notificações, funcionamento offline ou deploy público. A preparação para produção está descrita no README; o Compose atual é exclusivamente de desenvolvimento.
+Não estão implementados gráficos, pontuação, desafios, chat, IA, notificações, funcionamento offline ou deploy público. A preparação para produção está descrita no README; o Compose atual é exclusivamente de desenvolvimento.
 
 ## Demonstrações do catálogo
 

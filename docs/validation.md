@@ -1,3 +1,24 @@
+# Registro de validação
+
+## Entrega 2 — grupos privados de amigos (14/11/2026)
+
+Branch `feat/private-friend-groups`, criada de `7194c05` da entrega 1. PR com base `feat/local-pending-demonstrations`, dependente do PR #5 aberto. Sem merge/deploy. Sem dependências adicionais.
+
+| Verificação executada | Resultado |
+| --- | --- |
+| Suíte completa final no Compose/PostgreSQL 17.11 | **193 testes aprovados em 26,742 s**, todos os apps carregados/0 silenced. Inclui 29 novos testes de grupos com responsável, membro e não membro. |
+| Segurança e regras de grupos | Isolamento/404 inclusive superusuário não membro, CSRF real em todas as escritas, campos administrativos rejeitados, prévia sem autoentrada, token só como hash, origem configurada, validade/revogação, repetição e duas aceitações concorrentes em conexões separadas. |
+| Compartilhamento | Conclusão pelo fluxo real da API não compartilha automaticamente; escolha explícita/idempotência; sessão própria concluída exigida; payload mínimo; nome vazio seguro; somente autor remove; saída/remoção/encerramento retiram publicações sem alterar sessões/histórico. Reentrada não restaura publicações. |
+| Paginação/consultas | 21 atividades em páginas 20+1; **6 consultas** incluindo autenticação, grupo, participação, contagem e página, sem consulta por cartão. |
+| Django e migrações | `check --database default`: 0 problemas/0 silenced. `makemigrations --check --dry-run`: sem alterações. `migrate --plan`: apenas challenges/0001_initial. `migrate --noinput`: OK no banco existente; `migrate --check`: sem pendências. |
+| Preservação no banco/volume reais | Contagens e hashes de oito modelos pessoais e **17 arquivos / 8.706.698 bytes** idênticos antes/depois da migração e recriação só do backend. Nada cadastrado automaticamente no banco normal; testes usam test_gymtc e mídia temporária. |
+| Compose | `config --quiet` aprovado; backend/db saudáveis, frontend em execução. APP_PUBLIC_ORIGIN local e modo de demonstrações pendentes efetivos, verificados sem imprimir segredos. |
+| HTTP real pelo Vite | `/` e `/api/health/`: 200; GET `/api/groups/` anônimo: 403/not_authenticated; POST de prévia sem CSRF: 403/csrf_failed. Nenhuma escrita de produto realizada no banco normal. |
+| Frontend | TypeScript/Vite build aprovado no host e no contêiner (Node fixado do projeto). `tests/groups.mjs`: contratos HTTP de todos os métodos de grupos, CSRF renovado por escrita, token fora da URL, payload mínimo, paginação, sessão expirada e HTML inicial aprovados em ambos. `tests/demonstrations.mjs`: botões e guardas do modal aprovados em ambos. Não são testes de cliques/foco/layout. |
+| Navegador | Inventário informou `The browser access host is unavailable`, sem aba GymTC selecionável. **Não validado**: reprodução, teclado, foco, fluxo interativo ou responsividade em navegador desktop/celular. Roteiro restante em groups.md. |
+
+A primeira rodada de grupos encontrou o formato incorreto de erro para campos extras e problemas nos fixtures/teste de rollback; corrigidos antes dos resultados aprovados. Uma execução completa de 188 testes passou. Após ampliar a cobertura, a rodada de 193 foi interrompida ao recriar o backend para carregar a origem configurada. Foi repetida com o serviço estável e **passou integralmente**; o runner recriou somente o banco isolado test_gymtc deixado pela interrupção. O banco normal gymtc não foi limpo/recriado. As mensagens genéricas de falha interna na execução aprovada são falhas simuladas de testes de rollback/banco, sem detalhes sensíveis.
+
 ## Entrega 1 — modal e orientação de halteres (14/11/2026)
 
 Base: PR #5 aberto, branch `feat/local-pending-demonstrations`. Modal com apenas Fechar no topo, um controle de animação e espaço “Animação parada”. Mantidos Escape, contenção/retorno de foco, pausa ao fechar e vídeo nativo. Orientação passa a peso de cada halter; dados antigos não foram convertidos.
@@ -5,8 +26,6 @@ Base: PR #5 aberto, branch `feat/local-pending-demonstrations`. Modal com apenas
 Executado: 36 testes de demonstrações no PostgreSQL de testes do Compose, `check --database default` (0 problemas/0 silenced), verificação Node de HTML/guardas do modal e `npm run build`, todos aprovados. Nenhuma migração ou escrita no banco normal nesta entrega.
 
 A ferramenta informou `The browser access host is unavailable`; não havia aba GymTC selecionável no inventário. Sem revisão visual/interativa de desktop, celular, Tab/Escape ou reprodução nesta etapa. As guardas de código não substituem esse teste. Roteiro: abrir GIF, reproduzir/parar mantendo modal, Fechar/Escape e retorno ao botão; vídeo deve parar ao fechar; conferir carga por halter sem alterar valores antigos.
-
-# Registro de validação
 
 ## Etapa 10 — demonstrações pendentes no desenvolvimento local
 
