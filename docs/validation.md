@@ -1,3 +1,11 @@
+## Entrega 1 — modal e orientação de halteres (14/11/2026)
+
+Base: PR #5 aberto, branch `feat/local-pending-demonstrations`. Modal com apenas Fechar no topo, um controle de animação e espaço “Animação parada”. Mantidos Escape, contenção/retorno de foco, pausa ao fechar e vídeo nativo. Orientação passa a peso de cada halter; dados antigos não foram convertidos.
+
+Executado: 36 testes de demonstrações no PostgreSQL de testes do Compose, `check --database default` (0 problemas/0 silenced), verificação Node de HTML/guardas do modal e `npm run build`, todos aprovados. Nenhuma migração ou escrita no banco normal nesta entrega.
+
+A ferramenta informou `The browser access host is unavailable`; não havia aba GymTC selecionável no inventário. Sem revisão visual/interativa de desktop, celular, Tab/Escape ou reprodução nesta etapa. As guardas de código não substituem esse teste. Roteiro: abrir GIF, reproduzir/parar mantendo modal, Fechar/Escape e retorno ao botão; vídeo deve parar ao fechar; conferir carga por halter sem alterar valores antigos.
+
 # Registro de validação
 
 ## Etapa 10 — demonstrações pendentes no desenvolvimento local

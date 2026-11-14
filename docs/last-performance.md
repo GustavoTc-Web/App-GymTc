@@ -16,7 +16,7 @@ Não há migração nova, alteração de modelo, convenção de carga, mídia, v
 - **Sem origem (`source_exercise=null`):** mostrar “Referência histórica indisponível: exercício sem vínculo de origem”. É um estado diferente de ausência confirmada de histórico; não é possível afirmar que seja a primeira execução. Não tentar reconstruir a identidade por nome. O registro atual e a consulta do histórico continuam disponíveis.
 - **Exercício repetido na ficha atual:** as ocorrências compartilham uma referência por origem, sem uma chamada por ocorrência. O texto informa isso. **Repetido na sessão anterior:** retornar separadamente todas as ocorrências com séries realizadas, identificadas pela posição original. Não somar, escolher o melhor bloco, mesclar ou renumerar séries.
 
-As cargas são strings decimais do registro existente, com a convenção de **carga externa total** já adotada em `sessions.md`. A tela só troca o separador decimal para apresentação em português. Não há conversão por equipamento, arredondamento, cálculo de volume, recorde, porcentagem ou sugestão. Nenhum valor preenche automaticamente os campos atuais.
+As cargas são strings decimais do registro existente, sem reinterpretar a convenção usada no registro. A orientação atual para novos registros é peso de cada halter; dados antigos podem ter seguido a soma orientada antes. Veja `sessions.md`. A tela só troca o separador decimal para apresentação em português. Não há conversão por equipamento, arredondamento, cálculo de volume, recorde, porcentagem ou sugestão. Nenhum valor preenche automaticamente os campos atuais.
 
 ## API e consultas em lote
 

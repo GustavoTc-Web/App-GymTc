@@ -68,4 +68,12 @@ for (const picker of [false, true]) {
   if (picker) assert(html.indexOf('>Adicionar</button>') < html.indexOf('>Ver execução</button>'))
 }
 assert.equal(JSON.stringify({ exercises, metadata }), before)
+// Guardas de regressão do contrato do modal; não simulam foco ou reprodução.
+const modal = await readFile(resolve(root, 'src/Demonstrations.tsx'), 'utf8')
+assert(!modal.includes('Fechar janela'))
+assert(!modal.includes('Parar oculta'))
+assert(modal.includes("playingGif ? 'Parar animação' : 'Reproduzir animação'"))
+assert(modal.includes('Animação parada'))
+assert(modal.includes('onCancel=') && modal.includes('trigger.focus()'))
+assert(modal.includes('controls playsInline') && modal.includes('video.current?.pause()'))
 console.log('PASS: botões disponíveis/indisponíveis/origem nula, labels, type=button, catálogo/seletor compactos e dados preservados. Sem validação visual ou de teclado.')

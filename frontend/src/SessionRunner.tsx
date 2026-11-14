@@ -167,7 +167,7 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
     <p className="eyebrow">TREINO EM ANDAMENTO</p>
     <h2 id="current-training">{session.workout_name}</h2>
     <p className="secondary">Início: {sessionDate(session.started_at)} · {drafts.filter(set => set.completed).length}/{drafts.length} séries marcadas</p>
-    <p className="secondary">Registre a carga externa em kg; use 0 para exercícios sem carga adicional. Para halteres, informe a soma dos halteres utilizados. Marque cada série realizada.</p>
+    <p className="secondary">Registre a carga externa em kg; use 0 para exercícios sem carga adicional. Para halteres, informe o peso de cada halter, sem somar os dois. Marque cada série realizada.</p>
     <p role="status" aria-live="polite" className={`notice ${error ? 'notice--error' : dirty || saving ? 'notice--warning' : 'notice--success'}`}>
       {error ? (failedAction ? 'Não foi possível encerrar o treino. Seus campos foram preservados nesta página.' : 'Falha ao salvar. Seus campos foram preservados nesta página.') : saving ? 'Salvando progresso…' : dirty ? 'Alterações ainda não salvas.' : 'Progresso salvo no servidor. Você pode retomar após recarregar.'}
     </p>

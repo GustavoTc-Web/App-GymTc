@@ -206,3 +206,4 @@ fieldset:disabled .button { background: var(--color-disabled); color: var(--colo
 .media-credits dt { font-weight: 650; margin-top: 8px; }
 .media-credits dd { margin-left: 0; color: var(--color-text-secondary); }
 .execution-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.demonstration-placeholder { display: grid; place-items: center; min-height: 180px; margin-top: 12px; border-radius: 8px; background: var(--color-background); color: var(--color-text-secondary); }

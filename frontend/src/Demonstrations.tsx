@@ -101,9 +101,9 @@ function DemonstrationModal({ selection, onDismiss }: { selection: Selection; on
       {failed ? <p className="notice notice--error" role="alert">A mídia não pôde ser reproduzida. Você pode fechar e continuar seu treino normalmente.</p>
         : media.kind === 'video' ? <video ref={video} className="demonstration-player" src={media.url} controls playsInline preload="none" onError={() => setFailed(true)} aria-label={`Demonstração de ${media.name}`} />
         : <div>
-          <button type="button" className="button button--secondary" onClick={() => setPlayingGif(value => !value)}>{playingGif ? 'Parar GIF' : 'Reproduzir GIF'}</button>
-          <p className="secondary">Parar oculta a animação. Reproduzir começa do início.</p>
-          {playingGif && <img className="demonstration-player" src={media.url} alt={`Demonstração de ${media.name}`} onError={() => setFailed(true)} />}
+          <button type="button" className="button button--secondary" aria-pressed={playingGif} onClick={() => setPlayingGif(value => !value)}>{playingGif ? 'Parar animação' : 'Reproduzir animação'}</button>
+          {playingGif ? <img className="demonstration-player" src={media.url} alt={`Demonstração de ${media.name}`} onError={() => setFailed(true)} />
+            : <div className="demonstration-placeholder" role="status">Animação parada</div>}
         </div>
         }
       {media.description && <p className="execution-description">{media.description}</p>}
@@ -112,6 +112,5 @@ function DemonstrationModal({ selection, onDismiss }: { selection: Selection; on
         {media.license && <><dt>Licença/permissão</dt><dd>{media.license}</dd></>}
       </dl>}
     </>}
-    <button type="button" className="button button--secondary" onClick={close}>Fechar janela</button>
   </dialog>
 }

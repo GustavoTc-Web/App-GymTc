@@ -124,9 +124,9 @@ Gravação de progresso e encerramento bloqueiam a sessão e verificam a revisã
 
 ### Carga por série
 
-`load_kg` usa decimal exato (`max_digits=8`, `decimal_places=3`), entre 0 e 99999.999 kg. Repetições são inteiros positivos. Nulos representam campos ainda não preenchidos; zero representa carga externa preenchida e válida. A convenção desta entrega é carga externa total: barra/anilhas, soma dos halteres utilizados e valor nominal indicado na máquina. Peso corporal não é somado automaticamente. A tela explica a convenção, sem inferir pelo equipamento.
+`load_kg` usa decimal exato (`max_digits=8`, `decimal_places=3`), entre 0 e 99999.999 kg. Repetições são inteiros positivos. Nulos representam campos ainda não preenchidos; zero representa carga externa preenchida e válida. A orientação atual é: carga externa total para barra/anilhas, peso de cada halter (sem somar os dois) e valor nominal indicado na máquina. Registros anteriores não foram convertidos; podem seguir a orientação antiga de soma dos halteres. Peso corporal não é somado automaticamente. A tela explica a convenção, sem inferir pelo equipamento.
 
-Convenções configuráveis por exercício (por halter, assistência, libras etc.), identificação de máquinas, volume e comparações ficam para uma etapa própria. Não há alteração de esquema na ficha ou catálogo para esses recursos futuros. Valores de equipamentos diferentes não são tratados como equivalentes.
+Convenções configuráveis por exercício (assistência, libras etc.), identificação de máquinas, volume e comparações ficam para uma etapa própria. Não há alteração de esquema na ficha ou catálogo para esses recursos futuros. Valores de equipamentos diferentes não são tratados como equivalentes.
 
 ### React e persistência
 
