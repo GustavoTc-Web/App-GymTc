@@ -1,5 +1,15 @@
 # Registro de validação
 
+## Reorganização — entrega 2: fichas e progresso (15/11/2026)
+
+Branch feat/workouts-and-progress, base 92a12f3 do PR #7; dependência #7 → #6 → #5, sem merge/deploy. Não há migração ou dependência nova.
+
+- **85 testes de workouts aprovados**; suíte completa: **220 aprovados em 61,729 s**, todos os apps/0 silenced/PostgreSQL isolado. 13 novos cobrem exclusão/propriedade/CSRF/rollback, preservação de sessões/séries/compartilhamentos, corrida real início/exclusão, origens renomeadas/inativas/removidas, IDs com nome igual, séries parciais e paginação/quantidade de consultas.
+- Progresso de exercício: 21 ocorrências em páginas 20+1, **5 consultas com autenticação**, sem N+1; sessões resumidas **4 consultas**, sem carregar séries. Campos históricos comparados sem mutação.
+- check sem problemas, makemigrations --check sem mudanças, migrate --check aprovado. Build e Node de conta/progresso/demonstrações aprovados. As quatro asserções antigas de histórico foram atualizadas para results; o teste antigo que proibia DELETE foi ajustado à autorização nova, mantendo validação de status no payload.
+- Revisão parcial pelo Edge nativo: Meus treinos sem editor de nome/histórico empilhado, Fichas/Progresso separados, lista ativa vazia da conta existente, seletor de origem e navegação. **Emulação responsiva ativada, largura 400 e altura 800 confirmadas na ferramenta do Edge**, com captura da tela de Progresso. Janela desktop restaurada depois. Nenhuma ficha, série, publicação ou mídia real foi alterada.
+- Limites: ferramenta nativa tem geometria de cliques imprecisa na emulação escalada; não concluí o fluxo de edição/retomada/exclusão com registros no navegador. Esses fluxos passaram na API isolada e têm roteiro manual. A visualização móvel não equivale a teste em aparelho físico.
+
 ## Reorganização — entrega 1: perfil e segurança (15/11/2026)
 
 Base: feat/private-friend-groups/62cfde7; PRs #5 e #6 abertos, sem alterações locais antes da tarefa. Branch própria feat/profile-and-security. O anexo disponível continha somente texto; não havia os quatro prints mencionados.

@@ -172,3 +172,7 @@ A referência `demonstration_exercise` nas respostas de sessão consulta a orige
 ## Perfil e segurança — reorganização
 
 A etapa de perfil reutiliza first_name, adiciona somente User.photo (accounts/0002) e uma dependência concreta, Pillow 13.0.0 com hashes, para fotos privadas normalizadas. Arquivos no mesmo volume persistente; entrega somente à própria sessão e sem alias público. Troca/reset usam formulários/tokens nativos do Django, locks de usuário e CSRF. Console de e-mail apenas local; reset não retorna token na API. Sessão atual permanece após troca; reset exige entrar novamente e invalida outras sessões pelo hash. Contratos, limitações, branches dependentes e roteiro em [experience-reorganization.md](experience-reorganization.md). Verificação de e-mail ainda é futura.
+
+## Fichas e progresso — reorganização
+
+Não há mudança de modelo ou migração: exclusão usa as relações existentes, CASCADE somente para itens planejados e SET_NULL da ficha no histórico. Lock de usuário/ficha na mesma ordem do início evita exclusão concorrente de uma ficha sendo iniciada. Progresso deriva exclusivamente de sessões próprias concluídas/séries realizadas, por source_exercise_id; origem nula é apresentada por ocorrência, sem agrupamento por nome. Sessões e ocorrências usam páginas de 20, com prefetch e consulta de detalhes sob demanda. React mantém editor/registro montados ao alternar áreas. Contratos, privacidade e roteiro em [experience-reorganization.md](experience-reorganization.md#entrega-2--fichas-e-progresso).

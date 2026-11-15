@@ -12,6 +12,10 @@ No Admin, demonstrações podem ser organizadas como **Permissão pendente**, se
 
 O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envie/substitua/remova foto privada e consulte o e-mail sem alterá-lo. Troca de senha exige a atual; Esqueci minha senha usa link temporário de uso único. No Compose local, mensagens aparecem somente no console do backend, **sem envio de e-mail real**. A migração aditiva `accounts/0002_user_photo` e Pillow 13.0.0 (lock com hashes) preservam contas e mídias existentes. Veja [atualização, sessão, fotos e roteiro](docs/experience-reorganization.md). Esta é a primeira de três entregas separadas, dependente dos PRs #5/#6 abertos.
 
+## Fichas e progresso
+
+Meus treinos separa Fichas de Progresso. Lista resumida, detalhes/editor próprios, retomada por Continuar treino e exclusão confirmada apenas do planejamento, bloqueada durante sessão em andamento. Progresso consulta séries realizadas por ID de origem e sessões paginadas; histórico, Último treino, grupos e cargas permanecem. GET `/api/workouts/sessions/` agora retorna `{count, next, previous, results}`. Veja [regras e roteiro de teste](docs/experience-reorganization.md#entrega-2--fichas-e-progresso).
+
 ## Grupos privados (nova entrega)
 
 A área **Grupos** permite criar/editar grupos, consultar membros, copiar convites com confirmação de entrada, sair, remover membros e encerrar como responsável. Convites expiram em 7 dias, podem ser revogados e têm somente hash salvo. Concluir treino não publica nada: **Compartilhar conclusão** exige escolher um grupo e confirmar. Só nome de exibição e data ficam visíveis, sem fichas/cargas/histórico. O autor pode retirar sua publicação; saída/remoção retira compartilhamentos desse grupo, preservando treinos pessoais.
@@ -137,7 +141,7 @@ Consulte [docs/catalog.md](docs/catalog.md) para contrato, comandos e roteiro cu
 
 ## Demonstrações de execução
 
-No Django Admin, edite um exercício existente para vincular GIF (até 8 MiB), MP4/WebM (até 20 MiB) ou link HTTPS direto de MP4/WebM do Wikimedia Commons. Origem e licença/permissão verificável são obrigatórias quando houver mídia; descrição textual é opcional. **Ver execução** aparece no catálogo, no seletor e no treino somente quando houver demonstração. O modal tem controles, Escape, foco preservado e carrega a mídia sob demanda. Falhas não interrompem ficha ou treino; mídia atual do catálogo não muda histórico.
+No Django Admin, edite um exercício existente para vincular GIF (até 8 MiB), MP4/WebM (até 20 MiB) ou link HTTPS direto de MP4/WebM do Wikimedia Commons. Origem e licença/permissão são obrigatórias para Uso autorizado; pendentes podem ser salvas sem créditos e o modo local permite assisti-las. Descrição textual é opcional. **Ver execução** aparece sempre no catálogo, seletor e treino; sem mídia fica desabilitado com Demonstração ainda não cadastrada. O modal tem controles, Escape, foco preservado e carrega a mídia sob demanda. Falhas não interrompem ficha ou treino; mídia atual do catálogo não muda histórico.
 
 Arquivos ficam no volume persistente Docker `exercise_media`, montado em `/data/media`, e são servidos por rota autenticada. Preserve e inclua esse volume nos backups junto do banco; nenhum upload deve ir para o Git. Fora do Docker, use `backend/media/` ou `DJANGO_MEDIA_ROOT` persistente. Nenhuma mídia do catálogo real foi preenchida nesta nuvem. Consulte [formatos, decisão de armazenamento, atualização e roteiro manual no Admin](docs/exercise-demonstrations.md).
 
@@ -145,7 +149,7 @@ Arquivos ficam no volume persistente Docker `exercise_media`, montado em `/data/
 
 Em **Meus treinos**, use **Criar treino**, preencha nome e descrição opcional e abra **Selecionar exercícios do catálogo**. Cada inclusão tem séries, repetições mínimas/máximas e controles **Subir**, **Descer** e **Remover**. É possível repetir um exercício em posições distintas ou salvar uma ficha vazia. O formulário é preservado se o salvamento falhar e bloqueia novos envios durante a requisição.
 
-**Arquivar** pede confirmação e preserva os itens. O seletor **Consultar fichas → Arquivados** permite consultar, editar e **Reativar**. Um exercício desativado no Admin continua visível nas fichas que já o usam, com aviso de indisponibilidade para novas inclusões. A API não oferece exclusão definitiva da ficha.
+**Arquivar** pede confirmação e preserva os itens. O seletor **Consultar fichas → Arquivados** permite consultar, editar e **Reativar**. Um exercício desativado no Admin continua visível nas fichas que já o usam, com aviso de indisponibilidade para novas inclusões. Excluir ficha exige confirmação e CSRF; remove somente o planejamento e é bloqueado se houver sessão vinculada em andamento. Sessões, séries, progresso e compartilhamentos são preservados.
 
 | Método | Endpoint | Comportamento |
 | --- | --- | --- |

@@ -1,5 +1,7 @@
 # Fichas planejadas
 
+**Atualização de 15/11/2026:** a reorganização implementa exclusão confirmada de ficha sem apagar histórico e progresso paginado em área própria. GET sessions passa a resposta paginada. Este guia preserva o contrato da etapa original abaixo; as regras/comandos atuais e a dependência do PR #7 estão em [experience-reorganization.md](experience-reorganization.md#entrega-2--fichas-e-progresso).
+
 ## O que foi implementado
 
 Cada usuário autenticado pode criar, consultar, editar, arquivar e reativar suas próprias fichas. As fichas podem ser vazias. Não há execução de treino, carga, histórico ou exclusão definitiva pela API.

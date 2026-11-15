@@ -190,7 +190,6 @@ export default function App() {
             {page === 'grupos' && <Groups onSessionExpired={expireSession} initialId={joinedGroup} />}
             {page === 'convite' && <Invitation key={inviteToken} token={inviteToken} onSessionExpired={expireSession} onJoined={group => { setInviteToken(''); setJoinedGroup(group.id); setNotice({ kind: 'success', text: 'Você participa deste grupo. Seus treinos continuam privados.' }); navigate('grupos') }} onCancel={() => { setInviteToken(''); navigate('meus-treinos') }} />}
             <section className="workouts" aria-labelledby="workouts-title" hidden={page !== 'meus-treinos'}>
-            <p className="eyebrow">SEU ESPAÇO</p>
             <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
             <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
             <Training disabled={loggingOut} onSessionExpired={expireSession} />

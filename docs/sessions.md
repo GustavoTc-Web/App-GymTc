@@ -1,5 +1,7 @@
 # Registro de treinos realizados
 
+**Atualização de 15/11/2026:** a reorganização implementa exclusão confirmada de ficha sem apagar histórico e progresso paginado em área própria. GET sessions passa a resposta paginada. Este guia preserva o contrato da etapa original abaixo; as regras/comandos atuais e a dependência do PR #7 estão em [experience-reorganization.md](experience-reorganization.md#entrega-2--fichas-e-progresso).
+
 ## Modelos e caminho dos dados
 
 Uma **ficha** (`Workout` com seus `WorkoutExercise`) descreve o que você planeja fazer. Uma **sessão** (`WorkoutSession`) representa uma execução com proprietário, nome copiado da ficha, início, fim, situação, revisão e chave do pedido de início. Cada `SessionExercise` copia nome, grupo, equipamento, rótulos, ordem, quantidade de séries e faixa prevista. Cada `SessionSet` representa uma posição de série com carga/repetições opcionais e conclusão explícita. A série existe desde o início como planejamento; só `completed=true` registra sua realização.

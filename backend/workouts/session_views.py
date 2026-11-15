@@ -10,6 +10,7 @@ from .models import SessionExercise, WorkoutSession
 from .session_serializers import EndSessionSerializer, ProgressSerializer, SessionSerializer, SessionSummarySerializer, StartSessionSerializer
 from .session_services import end_session, save_progress, start_session
 from .performance import last_performances
+from .pagination import ProgressPagination
 
 
 def own_sessions(user):
@@ -27,8 +28,10 @@ def session_response(user, pk, status=200):
 class SessionListView(APIView):
     def get(self, request):
         # Histórico contém somente concluídos; detalhes são consultados ao abrir.
-        sessions = WorkoutSession.objects.filter(owner=request.user, status=WorkoutSession.Status.COMPLETED)
-        return Response(SessionSummarySerializer(sessions, many=True).data)
+        sessions = WorkoutSession.objects.filter(owner=request.user, status=WorkoutSession.Status.COMPLETED).order_by("-ended_at", "-id")
+        paginator = ProgressPagination()
+        page = paginator.paginate_queryset(sessions, request, view=self)
+        return paginator.get_paginated_response(SessionSummarySerializer(page, many=True).data)
 
     def post(self, request):
         serializer = StartSessionSerializer(data=request.data)

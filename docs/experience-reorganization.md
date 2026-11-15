@@ -6,8 +6,8 @@ Em 15/11/2026, os PRs [#5](https://github.com/GustavoTc-Web/App-GymTc/pull/5) e 
 
 As entregas têm branches e PRs separados, sem merge/deploy:
 
-1. `feat/profile-and-security`, baseada em `feat/private-friend-groups`: perfil e segurança.
-2. `feat/workouts-and-progress`, a criar a partir da primeira: fichas e progresso.
+1. `feat/profile-and-security`, [PR #7](https://github.com/GustavoTc-Web/App-GymTc/pull/7), commit `92a12f3`, baseada em `feat/private-friend-groups`: perfil e segurança.
+2. `feat/workouts-and-progress`, baseada na primeira: fichas e progresso.
 3. `feat/groups-navigation`, a criar a partir da segunda: navegação de grupos.
 
 Cada PR deve mostrar apenas sua entrega contra a branch anterior. Revisar #5 → #6 → perfil → fichas/progresso → grupos. Ajustar a base dos PRs quando o anterior for integrado, sem force push ou reescrita nesta tarefa.
@@ -91,3 +91,46 @@ docker compose exec -T frontend npm run build
 ```
 
 Os resultados reais, incluindo limites da revisão visual, estão em [validation.md](validation.md). Localhost continua sem acesso dos amigos pela internet; não houve deploy.
+
+## Entrega 2 — fichas e progresso
+
+Base: `feat/profile-and-security/92a12f3`, dependente do PR #7 ainda aberto (e, por ele, #6/#5). Sem migração ou dependência adicional nesta entrega. O build e o migrate continuam usando os comandos acima, trocando a branch por `feat/workouts-and-progress`.
+
+Meus treinos tem navegação **Fichas / Progresso**. Fichas usa título/filtro/ação principal alinhados, cartões resumidos e detalhes/editor próprios. Ativos/Arquivados, prescrição, ordenação, seleção do catálogo e demonstrações permanecem. **Treino em andamento → Continuar treino** abre o registro em sua visualização. Fichas/editor e SessionRunner permanecem montados, ocultos, durante a navegação interna e para Exercícios/Grupos/Perfil: campos e autosalvamento não são recriados. Fechar/recarregar formulário alterado usa beforeunload; Cancelar pede confirmação para descartar. Perda/expiração de sessão ainda exige entrar novamente; não há armazenamento de rascunhos offline.
+
+**Arquivar** preserva ficha/itens para reativar. **Excluir ficha**, em Mais ações, pede confirmação com o nome e é definitivo somente para planejamento. O backend filtra o proprietário e exige CSRF. A transação bloqueia **usuário → ficha**, como start_session, e recusa com 409/workout_in_progress quando existe sessão em andamento vinculada. A interface oferece Continuar treino. Se excluir vencer uma corrida, o início recebe 404; se iniciar vencer, excluir recebe 409. Não se cria sessão em andamento órfã. Não há exclusão pela lista pública de exercícios.
+
+Os relacionamentos existentes são preservados: WorkoutExercise.workout usa CASCADE para itens planejados; **WorkoutSession.source_workout usa SET_NULL**. Excluir ficha não altera nome/snapshot da sessão, séries, cargas, progresso ou GroupActivity (que aponta para sessão). Falha de banco desfaz exclusão dos itens e mudança da referência na mesma transação. Nenhuma exclusão foi realizada no banco normal para validar.
+
+### Progresso e contrato paginado
+
+**Por exercício** seleciona apenas origens com séries realizadas em sessões próprias concluídas. Valores são IDs, com nome atual/equipamento/ID na opção; nomes iguais não se misturam e renomear não perde a relação. Origem inativa continua consultável. Cada resultado representa **uma ocorrência do exercício na sessão**, por data de conclusão e posição; repetições do mesmo exercício continuam separadas, com posições originais de séries. Somente sets.completed=true entram. Em andamento/canceladas ou séries apenas preenchidas ficam fora.
+
+Quando a origem é removida, SET_NULL impede recuperar o antigo ID com segurança. A opção **Sem origem — registros individuais** consulta essas ocorrências separadamente com os nomes históricos; não tenta agrupá-las por nome ou deduzir se eram o mesmo exercício. Nenhum valor é convertido, somado, comparado ou usado para sugestão. Último treino durante execução permanece intacto.
+
+**Sessões** mostra 20 resumos por página, da conclusão mais recente. Detalhes são buscados somente ao abrir; o compartilhamento explícito continua nesses detalhes e logo após concluir. O endpoint existente **GET /api/workouts/sessions/** passou de array para `{count, next, previous, results}` e aceita `?page=2`; o cliente React e os quatro testes do contrato antigo foram atualizados juntos. POST de início permanece igual. Nenhum endpoint paralelo de histórico sem paginação foi criado.
+
+| Método / endpoint | Contrato |
+| --- | --- |
+| DELETE `/api/workouts/<id>/` | `{}` ou vazio, somente própria ficha, CSRF; 409 se houver sessão vinculada em andamento |
+| GET `/api/workouts/progress/origins/` | `{origins: [{id, name, equipment_label, is_active}], has_removed_origins}`; somente histórico próprio elegível |
+| GET `/api/workouts/progress/exercises/?origin=<id ou removed>&page=1` | 20 ocorrências por página, com data, nome histórico, posição e somente séries realizadas |
+| GET `/api/workouts/sessions/?page=1` | Resumos de sessões concluídas, 20 por página; sem carregar séries |
+
+As consultas são autenticadas e somente leitura; conhecer um ID de origem não libera histórico de outra pessoa. Na página de progresso por exercício, count + ocorrências com session via JOIN + séries via prefetch usam **5 consultas incluindo 2 de autenticação**, sem uma por ocorrência. Resumos de sessões usam **4 incluindo autenticação**. O banco continua fonte dos dados realizados.
+
+`Training.tsx` separa visualizações e preserva os componentes; `Workouts.tsx` lista/abre detalhes/editor e confirma ações; `WorkoutEditor.tsx` mantém os campos e o catálogo aprovado. `Progress.tsx` controla seleção/páginas/detalhes; `api.ts` monta as URLs relativas e CSRF. `workouts/views.py` faz a exclusão transacional; `progress_views.py` filtra dono/estado/séries; `session_views.py` pagina os resumos. Os modelos e migrações existentes não mudam.
+
+### Roteiro manual da entrega 2
+
+1. Em conta de teste, veja Ativos/Arquivados, abra detalhes e edite uma ficha. Altere campos, visite Progresso/Exercícios/Perfil e volte: o formulário deve permanecer. Cancele com confirmação ou salve. A lista não deve mostrar catálogo/histórico completos.
+2. Inicie uma ficha de teste, registre uma série e espere Salvo. Volte às fichas: Continuar treino deve retomar campos/salvamento. Excluir essa ficha via API deve retornar 409; a interface mostra explicação/retomada. Não exclua sua ficha real para validar.
+3. Conclua e compartilhe explicitamente essa sessão num grupo de teste. Exclua **somente a ficha de teste** após confirmar o nome. Sessão/séries/progresso e publicação devem permanecer; source_workout fica nulo. Arquivar outra ficha deve permitir reativá-la, ao contrário de excluir.
+4. Progresso → Por exercício: escolha pelo ID; somente séries realizadas em concluídos, por data. Compare variações com nomes iguais e IDs distintos em dados de teste. Origens removidas usam a opção separada, sem mistura por nome. Não altere seu catálogo normal para validar esse caso; os testes isolados o cobrem.
+5. Sessões: avance páginas e abra detalhes sob demanda. Outra conta não consegue consultar/excluir sua ficha nem ver seu progresso. DELETE sem CSRF falha. Confira desktop/400px, Tab, demonstração e retorno de foco; recarregar formulário alterado deve avisar.
+
+```powershell
+docker compose exec -T backend python manage.py test workouts --verbosity 1
+docker compose exec -T frontend node --experimental-strip-types tests/progress.mjs
+docker compose exec -T frontend npm run build
+```

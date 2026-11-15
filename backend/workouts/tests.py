@@ -135,8 +135,7 @@ class WorkoutAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["is_active"])
 
-    def test_no_hard_delete_or_status_change_in_full_payload(self):
-        self.assertEqual(self.write("delete", {}, self.detail).status_code, 405)
+    def test_status_change_not_accepted_in_full_payload(self):
         self.assertEqual(self.write("put", self.payload(is_active=False), self.detail).status_code, 400)
         self.assertEqual(self.write("patch", {"is_active": False, "name": "Outro"}, self.detail).status_code, 400)
         self.assertTrue(Workout.objects.filter(pk=self.workout.pk).exists())
