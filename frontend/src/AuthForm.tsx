@@ -99,6 +99,7 @@ export default function AuthForm({ mode, initialEmail, onLogin, onRegistered }: 
           {submitting ? (registering ? 'Criando conta…' : 'Entrando…') : (registering ? 'Criar conta' : 'Entrar')}
         </button>
       </form>
+      {!registering && <p className="auth-switch"><a href="#/esqueci-senha">Esqueci minha senha</a></p>}
       <p className="auth-switch">{registering ? 'Já tem uma conta?' : 'Ainda não tem uma conta?'}{' '}
         <a href={registering ? '#/login' : '#/cadastro'} aria-disabled={submitting} onClick={event => { if (submitting) event.preventDefault() }}>
           {registering ? 'Entrar' : 'Criar conta'}

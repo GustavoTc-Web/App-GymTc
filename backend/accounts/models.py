@@ -8,6 +8,7 @@ from .managers import UserManager
 class User(AbstractUser):
     username = None
     email = models.EmailField("e-mail", unique=True)
+    photo = models.FileField("foto", upload_to="avatars/", blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

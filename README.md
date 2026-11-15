@@ -8,6 +8,10 @@ Durante o treino, cada exercício pode consultar **Último treino**, uma referê
 
 No Admin, demonstrações podem ser organizadas como **Permissão pendente**, sem créditos obrigatórios. No **Compose local**, `DJANGO_DEBUG=true` junto de `DJANGO_ALLOW_PENDING_DEMONSTRATIONS=true` libera essas mídias para usuários autenticados, inclusive nos endpoints de detalhes/arquivos, sem mudar status ou créditos. Fora desse modo, permanece a regra de publicação: **Uso autorizado** com origem e licença/permissão verificadas pelo administrador. O botão **Ver execução** fica sempre visível no catálogo, seletor e treino; sem demonstração disponível ele fica desabilitado com **Demonstração ainda não cadastrada**. Veja [ativação e teste no notebook](docs/local-demonstrations.md). A migração anterior `exercises/0003` continua preservada; esta atualização não tem migração nova.
 
+## Perfil e segurança
+
+O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envie/substitua/remova foto privada e consulte o e-mail sem alterá-lo. Troca de senha exige a atual; Esqueci minha senha usa link temporário de uso único. No Compose local, mensagens aparecem somente no console do backend, **sem envio de e-mail real**. A migração aditiva `accounts/0002_user_photo` e Pillow 13.0.0 (lock com hashes) preservam contas e mídias existentes. Veja [atualização, sessão, fotos e roteiro](docs/experience-reorganization.md). Esta é a primeira de três entregas separadas, dependente dos PRs #5/#6 abertos.
+
 ## Grupos privados (nova entrega)
 
 A área **Grupos** permite criar/editar grupos, consultar membros, copiar convites com confirmação de entrada, sair, remover membros e encerrar como responsável. Convites expiram em 7 dias, podem ser revogados e têm somente hash salvo. Concluir treino não publica nada: **Compartilhar conclusão** exige escolher um grupo e confirmar. Só nome de exibição e data ficam visíveis, sem fichas/cargas/histórico. O autor pode retirar sua publicação; saída/remoção retira compartilhamentos desse grupo, preservando treinos pessoais.
@@ -24,6 +28,7 @@ Instale o Docker Desktop com contêineres Linux e Docker Compose 2.20 ou superio
 | Django | 5.2.19, linha 5.2 LTS |
 | Django REST Framework | 3.18.3 |
 | Psycopg | 3.3.8, instalação binária |
+| Pillow | 13.0.0, validação/normalização das fotos |
 | PostgreSQL | 17.11 |
 | Node.js | 22.23.4 |
 | React / React DOM | 19.3.1 |
@@ -78,7 +83,7 @@ O `.env` local e os segredos não são versionados. Somente as variáveis necess
 
 ## Atualizar uma instalação existente
 
-Preserve o `.env`, o banco e os volumes. A atualização atual acrescenta somente as tabelas de grupos em `challenges/0001_initial`; as migrações existentes de usuários, catálogo, fichas e sessões são preservadas e aplicadas na ordem. Nenhum exercício, arquivo, carga, sessão ou status de mídia é convertido. Não há dependências novas. Enquanto o PR #5 estiver aberto, a branch de grupos depende dele; detalhes em [docs/groups.md](docs/groups.md). Com Docker Desktop iniciado, execute na raiz:
+Preserve o `.env`, o banco e os volumes. A atualização atual acrescenta o campo opcional de foto em `accounts/0002_user_photo`, além das tabelas de grupos em `challenges/0001_initial`; as migrações existentes de usuários, catálogo, fichas e sessões são preservadas e aplicadas na ordem. Nenhum exercício, arquivo, carga, sessão ou status de mídia é convertido. Pillow foi adicionado com versão/hashes fixados; o rebuild instala essa dependência. Enquanto o PR #5 estiver aberto, a branch de grupos depende dele; detalhes em [docs/groups.md](docs/groups.md). Com Docker Desktop iniciado, execute na raiz:
 
 ```powershell
 docker compose build backend frontend
@@ -115,7 +120,7 @@ O login inválido retorna `401` com a mesma mensagem para e-mail desconhecido, s
 
 Há limitação básica por IP: **10 tentativas de login/minuto** e **5 de cadastro/hora**, incluindo envios inválidos. O retorno é `429` com `Retry-After`. Usa o cache local em memória de cada processo; reinícios, múltiplos workers e concorrência limitam sua eficácia. Não é proteção suficiente contra ataques. Não se confia em `X-Forwarded-For` (`NUM_PROXIES=0`); atrás do Vite, clientes compartilham o IP do proxy e também a cota. Antes da abertura pública, serão necessários limites na infraestrutura, identificação confiável do IP e armazenamento compartilhado apropriado.
 
-Recuperação de senha e verificação de e-mail **continuam pendentes antes da abertura pública**. Fichas, sessões realizadas, cargas por série, histórico simples e grupos privados estão disponíveis. Metas, gráficos e desafios continuam pendentes.
+Recuperação de senha por link foi implementada; no Compose usa console, sem envio real. Transporte de e-mail, verificação de e-mail e proteção contra abuso **continuam pendentes antes da abertura pública**. Fichas, sessões realizadas, cargas por série, histórico simples e grupos privados estão disponíveis. Metas, gráficos e desafios continuam pendentes.
 
 Veja o [roteiro no navegador e no Insomnia](docs/auth-testing.md), com exemplos de JSON, cookies, CSRF e o caminho do nome entre formulário, API e banco.
 
@@ -276,7 +281,7 @@ Esta configuração não está pronta para produção. Antes dessa etapa será n
 - Servir página e `/api/` sob a mesma origem HTTPS, preservando cookies e `Origin` no proxy. Com `DJANGO_DEBUG=false`, `SESSION_COOKIE_SECURE` e `CSRF_COOKIE_SECURE` já ficam ativos; ambos os cookies são HttpOnly, host-only e SameSite=Lax. HTTP local exige `DJANGO_DEBUG=true`. Não definir um domínio de cookie amplo nem usar curingas nas origens.
 - Configurar redirecionamento HTTPS e HSTS após validar a infraestrutura. Se o proxy terminar TLS, configurar `SECURE_PROXY_SSL_HEADER` somente depois de garantir que ele remove cabeçalhos enviados pelo cliente e escreve os seus próprios; o Django deve reconhecer a requisição como HTTPS. Esse cabeçalho não é confiado automaticamente nesta configuração local.
 - Configurar cache compartilhado e limites adequados na borda. Alterar `NUM_PROXIES=0` somente depois de estabelecer a cadeia exata de proxies confiáveis, impedir acesso direto ao back-end e sanitizar `X-Forwarded-For`. O limitador em memória atual não é uma barreira contra força bruta ou DoS.
-- Entregar verificação de e-mail, recuperação de senha e revisar políticas de abuso, logs e retenção de sessões antes de abrir o cadastro ao público. Agendar `python manage.py clearsessions` para remover sessões expiradas do banco.
+- Configurar transporte de e-mail real, entregar verificação de e-mail e revisar políticas de abuso, logs e retenção de sessões antes de abrir o cadastro ao público. Agendar `python manage.py clearsessions` para remover sessões expiradas do banco.
 - Usar credencial de banco com privilégios mínimos, backups testados, migrações controladas e estratégia de arquivos estáticos do admin (`collectstatic`).
 - Executar `python manage.py check --deploy` com as configurações reais e tratar os avisos.
 

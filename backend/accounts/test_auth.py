@@ -115,7 +115,7 @@ class AuthAPITests(TestCase):
         user = self.create_user()
         response = self.login(email="  PESSOA@Example.COM  ")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"user": {"id": user.pk, "email": user.email, "first_name": ""}})
+        self.assertEqual(response.json(), {"user": {"id": user.pk, "email": user.email, "first_name": "", "photo_url": None}})
         cookie = response.cookies["sessionid"]
         self.assertTrue(cookie["httponly"])
         self.assertEqual(cookie["samesite"], "Lax")
@@ -142,7 +142,7 @@ class AuthAPITests(TestCase):
         response = self.client.get(reverse("accounts:me"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["user"]["id"], user.pk)
-        self.assertEqual(set(response.json()["user"]), {"id", "email", "first_name"})
+        self.assertEqual(set(response.json()["user"]), {"id", "email", "first_name", "photo_url"})
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_logout_deletes_session_and_old_cookie_cannot_be_reused(self):
@@ -291,7 +291,7 @@ class AuthAPITests(TestCase):
 
         response = self.patch_name({"first_name": "  Gustavo  "})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"user": {"id": user.pk, "email": user.email, "first_name": "Gustavo"}})
+        self.assertEqual(response.json(), {"user": {"id": user.pk, "email": user.email, "first_name": "Gustavo", "photo_url": None}})
         user.refresh_from_db()
         self.assertEqual(user.first_name, "Gustavo")
         self.assertEqual(user.password, original_password)

@@ -1,5 +1,15 @@
 # Registro de validação
 
+## Reorganização — entrega 1: perfil e segurança (15/11/2026)
+
+Base: feat/private-friend-groups/62cfde7; PRs #5 e #6 abertos, sem alterações locais antes da tarefa. Branch própria feat/profile-and-security. O anexo disponível continha somente texto; não havia os quatro prints mencionados.
+
+- **207 testes completos aprovados em 47,990 s**, todos os apps e PostgreSQL isolado. Inclui 14 testes novos: foto real/transformação/privacidade/substituição/remoção, CSRF, senha atual/validadores/confirmação/sessões, resposta uniforme, e-mail real de teste em locmem/console, expiração/uso único/duas confirmações simultâneas e migração de conta antiga.
+- `check --database default` sem problemas/0 silenced; `makemigrations --check --dry-run` sem mudanças. `accounts/0002_user_photo` gerada e aplicada aditivamente no banco existente. Backend reconstruído com Pillow 13.0.0 via lock/hashes; sem outras versões alteradas.
+- Build TypeScript/Vite e testes Node de conta e demonstrações aprovados. As três asserções antigas de resposta foram atualizadas para incluir photo_url. Dois testes históricos de migração passaram a declarar também a versão histórica de accounts, mantendo banco/modelo histórico consistentes; sem editar migrações antigas ou retirar testes.
+- Contagens/hashes de **12 modelos existentes e 21 arquivos** idênticos antes/depois. A comparação projeta os campos antigos de User (novo photo vazio conferido por teste de migração). Nenhum usuário, foto, e-mail, exercício ou fixture criado no banco normal para validar.
+- Navegador direto sem host, mas **controle nativo do Edge funcionou após ativar a janela**. Observados menu com Meu perfil/Segurança/Sair, perfil com e-mail somente leitura/editor de nome e imagem, título sem contorno; Tab mostrou foco visível em Editar nome. Sem alterar conta real. Upload/troca/reset completos e viewport móvel ainda não validados interativamente nesta entrega; cobertos por API/testes e roteiro manual. A janela inicialmente estava em erro antigo de rede do Admin; não houve alteração do cadastro aberto.
+
 ## Entrega 2 — grupos privados de amigos (14/11/2026)
 
 Branch `feat/private-friend-groups`, criada de `7194c05` da entrega 1. PR com base `feat/local-pending-demonstrations`, dependente do PR #5 aberto. Sem merge/deploy. Sem dependências adicionais.

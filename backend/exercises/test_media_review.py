@@ -235,7 +235,7 @@ class MediaReviewMigrationTests(TransactionTestCase):
     def test_all_existing_media_become_pending_without_altering_previous_data_or_files(self):
         executor = MigrationExecutor(connection)
         latest = executor.loader.graph.leaf_nodes()
-        old = [("exercises", "0002_exercise_demonstration_file_and_more"), ("workouts", "0002_workoutsession_sessionexercise_sessionset_and_more")]
+        old = [("accounts", "0001_initial"), ("exercises", "0002_exercise_demonstration_file_and_more"), ("workouts", "0002_workoutsession_sessionexercise_sessionset_and_more")]
         with tempfile.TemporaryDirectory() as directory, self.settings(MEDIA_ROOT=directory):
             try:
                 executor.migrate(old)

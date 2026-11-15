@@ -1,14 +1,21 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from pathlib import Path
+from django.urls import reverse
 
 from .models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
+    photo_url = serializers.SerializerMethodField()
+
+    def get_photo_url(self, user):
+        return reverse("accounts:photo", kwargs={"version": Path(user.photo.name).stem}) if user.photo else None
+
     class Meta:
         model = User
-        fields = ("id", "email", "first_name")
+        fields = ("id", "email", "first_name", "photo_url")
         read_only_fields = fields
 
 
