@@ -109,6 +109,16 @@ class ProfileSecurityTests(TestCase):
         self.assertEqual(self.write("photo-update", {"photo": self.photo()}, multipart=True, client=self.client_for()).status_code, 403)
         self.assertEqual(self.write("password-change", {}, client=self.client_for()).status_code, 403)
 
+    def test_corrupt_png_checksum_is_validation_error_without_changing_photo(self):
+        raw = bytearray(self.photo().read())
+        start = raw.index(b"IDAT")
+        length = int.from_bytes(raw[start-4:start], "big")
+        raw[start+4+length] ^= 1
+        response = self.write("photo-update", {"photo": SimpleUploadedFile("checksum.png", bytes(raw), content_type="image/png")}, multipart=True)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("photo", response.data)
+        self.assertFalse(User.objects.get(pk=self.user.pk).photo)
+
     def test_change_password_keeps_current_session_invalidates_other_session(self):
         other_session = self.client_for(self.user)
         result = self.write("password-change", {"current_password": "Original_9469!", "new_password": "Alterada_7293!", "new_password_confirmation": "Alterada_7293!"})
