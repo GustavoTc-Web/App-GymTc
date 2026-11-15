@@ -82,11 +82,22 @@ export function updateName(firstName: string) {
   return writeAuth<UserResponse>('PATCH', 'me', { first_name: firstName })
 }
 
-export async function uploadPhoto(photo: File) {
+export async function uploadPhoto(photo: File, crop?: { x: number; y: number; size: number }) {
   const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
   const body = new FormData()
   body.set('photo', photo)
+  if (crop) {
+    body.set('crop_x', String(crop.x)); body.set('crop_y', String(crop.y)); body.set('crop_size', String(crop.size))
+  }
   return request<UserResponse>('auth/photo/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body })
+}
+export async function getPhotoForEditing(url: string, signal: AbortSignal): Promise<File> {
+  if (!/^\/api\/auth\/photo\/[^/]+\/$/.test(url)) throw new ApiError(0, { detail: 'Foto indisponível. Selecione o arquivo original novamente.' })
+  let response: Response
+  try { response = await fetch(url, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) }) }
+  catch { throw new ApiError(0, { detail: 'Não foi possível carregar a foto salva. Tente novamente ou selecione o arquivo original.' }) }
+  if (!response.ok) throw new ApiError(response.status, await response.json().catch(() => ({ detail: 'Foto indisponível. Selecione o arquivo original novamente.' })))
+  return new File([await response.blob()], 'foto-salva.jpg', { type: 'image/jpeg' })
 }
 export function removePhoto() { return write<UserResponse>('DELETE', 'auth/photo/', {}) }
 export function changePassword(current: string, password: string, confirmation: string) {

@@ -171,6 +171,8 @@ A referência `demonstration_exercise` nas respostas de sessão consulta a orige
 
 ## Perfil e segurança — reorganização
 
+O editor de foto envia original + coordenadas inteiras após orientação EXIF; o backend valida o original e gera o quadrado definitivo, sem outro recorte central. Não há coluna/migração de enquadramento: a persistência é a própria imagem recortada. Prévia circular, teclado/ponteiros, falhas, compatibilidade de upload e dependência do PR #9 estão em [profile-photo-framing.md](profile-photo-framing.md). Fotos antigas não são regravadas por atualização.
+
 A etapa de perfil reutiliza first_name, adiciona somente User.photo (accounts/0002) e uma dependência concreta, Pillow 13.0.0 com hashes, para fotos privadas normalizadas. Arquivos no mesmo volume persistente; entrega somente à própria sessão e sem alias público. Troca/reset usam formulários/tokens nativos do Django, locks de usuário e CSRF. Console de e-mail apenas local; reset não retorna token na API. Sessão atual permanece após troca; reset exige entrar novamente e invalida outras sessões pelo hash. Contratos, limitações, branches dependentes e roteiro em [experience-reorganization.md](experience-reorganization.md). Verificação de e-mail ainda é futura.
 
 ## Fichas e progresso — reorganização

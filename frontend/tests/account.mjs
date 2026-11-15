@@ -1,6 +1,7 @@
 // Contratos HTTP e HTML; não substitui interação ou layout no navegador.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -17,7 +18,7 @@ globalThis.fetch = async (url, options) => {
 }
 const secret = 'token-de-teste-que-nao-deve-ir-na-url'
 try {
-  await api.uploadPhoto(new File(['image'], 'foto.png', { type: 'image/png' }))
+  await api.uploadPhoto(new File(['image'], 'foto.png', { type: 'image/png' }), { x: 20, y: 40, size: 100 })
   await api.removePhoto()
   await api.changePassword('atual', 'nova', 'nova')
   await api.requestPasswordReset('pessoa@example.test')
@@ -33,6 +34,9 @@ try {
   const upload = calls.find(call => call.url === '/api/auth/photo/' && call.options.method === 'POST')
   assert(upload.options.body instanceof FormData)
   assert(!upload.options.headers['Content-Type'])
+  assert.equal(upload.options.body.get('crop_x'), '20')
+  assert.equal(upload.options.body.get('crop_y'), '40')
+  assert.equal(upload.options.body.get('crop_size'), '100')
   assert(calls.some(call => call.url.endsWith('auth/photo/') && call.options.method === 'DELETE'))
   const reset = calls.find(call => call.url.endsWith('password/reset/confirm/'))
   assert.equal(JSON.parse(reset.options.body).token, secret)
@@ -43,7 +47,8 @@ const require = createRequire(resolve(root, 'package.json'))
 const compiled = new Map()
 async function compile(name) {
   if (compiled.has(name)) return compiled.get(name)
-  let { code } = await transformWithOxc(await readFile(resolve(root, `src/${name}.tsx`), 'utf8'), `${name}.tsx`, { jsx: { runtime: 'automatic' } })
+  const filename = `src/${name}.${existsSync(resolve(root, `src/${name}.tsx`)) ? 'tsx' : 'ts'}`
+  let { code } = await transformWithOxc(await readFile(resolve(root, filename), 'utf8'), filename, { jsx: { runtime: 'automatic' } })
   for (const match of [...code.matchAll(/from ["']([^"']+)["']/g)]) {
     const dependency = match[1]
     const url = dependency === './api' ? pathToFileURL(resolve(root, 'src/api.ts')).href : dependency.startsWith('./') ? await compile(dependency.slice(2)) : pathToFileURL(require.resolve(dependency)).href
@@ -61,6 +66,8 @@ assert(!menu.includes(user.email))
 const profile = renderToStaticMarkup(createElement(Profile, { user, onSaved() {}, onSessionExpired() {} }))
 assert(profile.includes(user.email) && profile.includes('Editar nome') && profile.includes('type="file"'))
 assert(!profile.includes('type="email"'))
+const withPhoto = renderToStaticMarkup(createElement(Profile, { user: { ...user, photo_url: '/api/auth/photo/version/' }, onSaved() {}, onSessionExpired() {} }))
+assert(withPhoto.includes('Ajustar enquadramento') && withPhoto.includes('/api/auth/photo/version/'))
 const security = renderToStaticMarkup(createElement(Security, { onSessionExpired() {} }))
 assert(security.includes('current-password') && security.includes('new-password') && security.includes('Confirme a nova senha'))
 const reset = renderToStaticMarkup(createElement(PasswordRecovery, { uid: 'uid', token: secret, onReset() {} }))
