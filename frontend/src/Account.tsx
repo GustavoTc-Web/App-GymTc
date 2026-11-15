@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import NameEditor from './NameEditor'
-import { ApiError, changePassword, confirmPasswordReset, isSessionExpired, removePhoto, requestPasswordReset, uploadPhoto } from './api'
+import PhotoEditor from './PhotoEditor'
+import type { PhotoCrop } from './photoCrop'
+import { ApiError, changePassword, confirmPasswordReset, getPhotoForEditing, isSessionExpired, removePhoto, requestPasswordReset, uploadPhoto } from './api'
 import type { User } from './api'
 
 type Props = { user: User; onSaved: (user: User) => void; onSessionExpired: () => void }
@@ -39,7 +41,7 @@ export function AccountMenu({ user, busy, onLogout }: { user: User; busy: boolea
 }
 
 export function Profile({ user, onSaved, onSessionExpired }: Props) {
-  const [file, setFile] = useState<File | null>(null)
+  const [editing, setEditing] = useState<{ file: File; savedPhoto: boolean; trigger: HTMLElement } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -47,30 +49,51 @@ export function Profile({ user, onSaved, onSessionExpired }: Props) {
   const mounted = useRef(true)
   const input = useRef<HTMLInputElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { mounted.current = true; title.current?.focus(); return () => { mounted.current = false } }, [])
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => { mounted.current = true; title.current?.focus(); return () => { mounted.current = false; controller.current?.abort() } }, [])
 
-  async function photo(remove = false) {
-    if (pending.current || (!remove && !file)) return
-    if (remove && !window.confirm('Remover sua foto de perfil?')) return
+  async function remove() {
+    if (pending.current || !window.confirm('Remover sua foto de perfil?')) return
     pending.current = true; setBusy(true); setError(''); setNotice('')
     try {
-      const result = remove ? await removePhoto() : await uploadPhoto(file!)
-      if (mounted.current) { onSaved(result.user); setFile(null); if (input.current) input.current.value = ''; setNotice(remove ? 'Foto removida.' : 'Foto atualizada.') }
+      const result = await removePhoto()
+      if (mounted.current) { onSaved(result.user); setNotice('Foto removida.') }
     } catch (failure) {
       if (mounted.current) { if (isSessionExpired(failure)) onSessionExpired(); else setError(message(failure)) }
     } finally { pending.current = false; if (mounted.current) setBusy(false) }
   }
+  async function adjust(trigger: HTMLElement) {
+    if (pending.current || !user.photo_url) return
+    pending.current = true; setBusy(true); setError(''); setNotice('')
+    const abort = new AbortController(); controller.current = abort
+    try {
+      const file = await getPhotoForEditing(user.photo_url, abort.signal)
+      if (mounted.current) setEditing({ file, savedPhoto: true, trigger })
+    } catch (failure) {
+      if (mounted.current) { if (isSessionExpired(failure)) onSessionExpired(); else setError(message(failure)) }
+    } finally { pending.current = false; if (mounted.current) setBusy(false) }
+  }
+  async function save(file: File, crop: PhotoCrop) {
+    const result = await uploadPhoto(file, crop)
+    if (mounted.current) { onSaved(result.user); setEditing(null); setNotice('Foto atualizada.') }
+  }
   return <section className="account-page" aria-labelledby="profile-title">
     <h1 id="profile-title" className="page-title" tabIndex={-1} ref={title}>Meu perfil</h1>
     <dl className="account-email"><dt>E-mail cadastrado</dt><dd>{user.email}</dd></dl>
-    <NameEditor user={user} disabled={busy} onSaved={onSaved} onSessionExpired={onSessionExpired} />
+    <NameEditor user={user} disabled={busy || !!editing} onSaved={onSaved} onSessionExpired={onSessionExpired} />
     <section className="account-panel" aria-labelledby="photo-title"><h2 id="photo-title">Foto de perfil</h2><Avatar user={user} large />
-      <form onSubmit={(event: FormEvent) => { event.preventDefault(); void photo() }} aria-busy={busy}>
-        <div className="field"><label htmlFor="profile-photo">{user.photo_url ? 'Substituir foto' : 'Escolher foto'}</label><input ref={input} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} aria-describedby="photo-hint" onChange={event => { setFile(event.target.files?.[0] || null); setError('') }} /><p id="photo-hint" className="field-hint">JPEG, PNG ou WebP, sem animação. Até 3 MB e 4096 × 4096 pixels.</p></div>
-        <div className="account-actions"><button type="submit" className="button button--primary" disabled={busy || !file}>{busy ? 'Aguarde…' : 'Salvar foto'}</button>{user.photo_url && <button type="button" className="button button--secondary" disabled={busy} onClick={() => void photo(true)}>Remover foto</button>}</div>
-      </form>
+      <div aria-busy={busy}>
+        <div className="field"><label htmlFor="profile-photo">{user.photo_url ? 'Substituir foto' : 'Escolher foto'}</label><input ref={input} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !!editing} aria-describedby="photo-hint" onChange={event => {
+          const file = event.target.files?.[0]
+          if (file) { setError(''); setNotice(''); setEditing({ file, savedPhoto: false, trigger: event.currentTarget }) }
+          event.target.value = ''
+        }} /><p id="photo-hint" className="field-hint">JPEG, PNG ou WebP, sem animação. Até 3 MB e 4096 × 4096 pixels. Ajuste o enquadramento antes de salvar.</p></div>
+        {user.photo_url && <div className="account-actions"><button type="button" className="button button--secondary" disabled={busy || !!editing} onClick={event => void adjust(event.currentTarget)}>Ajustar enquadramento</button><button type="button" className="button button--secondary" disabled={busy || !!editing} onClick={() => void remove()}>Remover foto</button></div>}
+        {busy && <p role="status">Aguarde…</p>}
+      </div>
       {error && <p className="notice notice--error" role="alert">{error}</p>}{notice && <p className="notice notice--success" role="status">{notice}</p>}
     </section>
+    {editing && <PhotoEditor {...editing} onSave={save} onCancel={() => setEditing(null)} onSessionExpired={onSessionExpired} />}
   </section>
 }
 

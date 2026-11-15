@@ -39,7 +39,7 @@ Todos sob `/api/auth/`. Escritas exigem CSRF, inclusive pedidos/confirmações a
 | Método / caminho | Dados |
 | --- | --- |
 | PATCH `me/` | Nome existente: `{first_name}` |
-| POST `photo/` | Multipart com um campo `photo` |
+| POST `photo/` | Multipart `photo`; o [editor de enquadramento](profile-photo-framing.md) acrescenta `crop_x`, `crop_y`, `crop_size` juntos |
 | DELETE `photo/` | Corpo vazio ou `{}`; remove somente a própria foto |
 | GET `photo/<version>/` | Arquivo atual privado; sem seleção de usuário |
 | POST `password/change/` | `{current_password, new_password, new_password_confirmation}` |

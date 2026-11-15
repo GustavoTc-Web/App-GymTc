@@ -10,6 +10,8 @@ No Admin, demonstrações podem ser organizadas como **Permissão pendente**, se
 
 ## Perfil e segurança
 
+Ao escolher uma foto, **Enquadrar foto** permite arrastar, usar zoom/teclado e centralizar antes de salvar. **Ajustar enquadramento** reutiliza a foto já salva, com aviso sobre áreas/qualidade descartadas. O servidor valida o arquivo original e salva o quadrado escolhido; perfil e cabeçalho usam o mesmo resultado. Cancelar não envia e erros preservam o ajuste para nova tentativa. Sem migração nova. Branch `feat/profile-photo-framing`, dependente do PR #9 aberto; veja [atualização e roteiro de fotos](docs/profile-photo-framing.md).
+
 O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envie/substitua/remova foto privada e consulte o e-mail sem alterá-lo. Troca de senha exige a atual; Esqueci minha senha usa link temporário de uso único. No Compose local, mensagens aparecem somente no console do backend, **sem envio de e-mail real**. A migração aditiva `accounts/0002_user_photo` e Pillow 13.0.0 (lock com hashes) preservam contas e mídias existentes. Veja [atualização, sessão, fotos e roteiro](docs/experience-reorganization.md). A reorganização foi separada em três branches/PRs dependentes: perfil/segurança, fichas/progresso e grupos, sobre os PRs #5/#6. Para testar tudo junto, use `feat/groups-navigation`; comandos e roteiros estão no guia.
 
 ## Fichas e progresso

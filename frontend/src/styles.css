@@ -245,6 +245,18 @@ fieldset:disabled .button { background: var(--color-disabled); color: var(--colo
 .account-email dd { margin-left: 0; overflow-wrap: anywhere; }
 .account-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .account-panel input[type="file"] { max-width: 100%; }
+.photo-editor { box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); color: var(--color-text); overscroll-behavior: contain; }
+.photo-editor::backdrop { background: #000b; }
+.photo-editor h2 { margin: 0 0 16px; }
+.photo-crop-viewport { position: relative; width: min(100%, 320px, 42dvh); aspect-ratio: 1; margin-inline: auto; overflow: hidden; border-radius: 50%; background: var(--color-background); outline: 1px solid var(--color-text-secondary); cursor: grab; touch-action: none; user-select: none; }
+.photo-crop-viewport:active { cursor: grabbing; }
+.photo-crop-viewport:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; }
+.photo-crop-viewport img { position: absolute; max-width: none; pointer-events: none; }
+.photo-crop-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+.photo-crop-controls input[type="range"] { display: block; width: 100%; min-height: 44px; padding: 0; accent-color: var(--color-accent); }
+.photo-position-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.photo-position-controls .button { min-width: 44px; min-height: 44px; padding: 8px 12px; }
+.photo-editor-actions { margin-top: 20px; padding-bottom: 2px; }
 @media (max-width: 520px) { .account-menu-name { max-width: 96px; } .account-panel { padding: 16px; } }
 .section-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
 .section-tabs .button[aria-pressed="true"] { color: var(--color-accent); border-color: var(--color-accent); }

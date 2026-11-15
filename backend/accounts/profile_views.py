@@ -5,6 +5,7 @@ from django.http import FileResponse, Http404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.throttling import ScopedRateThrottle
@@ -16,6 +17,12 @@ from .photos import delete_old_photo, prepare_photo
 from .serializers import UserSerializer
 
 
+class PhotoCropSerializer(serializers.Serializer):
+    crop_x = serializers.IntegerField(min_value=0, max_value=4096)
+    crop_y = serializers.IntegerField(min_value=0, max_value=4096)
+    crop_size = serializers.IntegerField(min_value=1, max_value=4096)
+
+
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class PhotoView(APIView):
@@ -25,9 +32,18 @@ class PhotoView(APIView):
 
     @transaction.atomic
     def post(self, request):
-        if set(request.data) != {"photo"} or len(request.FILES.getlist("photo")) != 1:
-            raise ValidationError({"photo": "Envie somente uma foto."})
-        photo = prepare_photo(request.FILES["photo"])
+        crop_fields = {"crop_x", "crop_y", "crop_size"}
+        fields = set(request.data)
+        if (fields not in ({"photo"}, {"photo"} | crop_fields)
+                or len(request.FILES.getlist("photo")) != 1
+                or any(len(request.data.getlist(field)) != 1 for field in fields)):
+            raise ValidationError({"photo": "Envie uma foto e, para enquadrar, os três campos de recorte, sem outros campos."})
+        crop = None
+        if crop_fields <= fields:
+            serializer = PhotoCropSerializer(data={key: request.data[key] for key in crop_fields})
+            serializer.is_valid(raise_exception=True)
+            crop = serializer.validated_data
+        photo = prepare_photo(request.FILES["photo"], crop)
         user = User.objects.select_for_update().get(pk=request.user.pk)
         old_name = user.photo.name
         user.photo.save(photo.name, photo, save=False)

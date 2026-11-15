@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 MAX_PHOTO_BYTES = 3 * 1024 * 1024
 
 
-def prepare_photo(upload):
+def prepare_photo(upload, crop=None):
     if Path(upload.name).suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
         raise ValidationError({"photo": "Use uma imagem JPEG, PNG ou WebP."})
     if not 0 < upload.size <= MAX_PHOTO_BYTES:
@@ -33,7 +33,20 @@ def prepare_photo(upload):
                 image.verify()
             with Image.open(BytesIO(raw)) as image:
                 image.load()
-                normalized = ImageOps.exif_transpose(image).convert("RGB")
+                oriented = ImageOps.exif_transpose(image)
+                normalized = oriented.convert("RGB")
+                if crop is not None:
+                    # Transparência usa o fundo da prévia, sem depender de RGB oculto.
+                    rgba = oriented.convert("RGBA")
+                    normalized = Image.new("RGB", oriented.size, (15, 23, 42))
+                    normalized.paste(rgba, mask=rgba.getchannel("A"))
+                    # Coordenadas inteiras na imagem já orientada, iguais às da prévia.
+                    x, y, size = crop["crop_x"], crop["crop_y"], crop["crop_size"]
+                    width, height = normalized.size
+                    if not ((min(width, height) + 3) // 4 <= size <= min(width, height)
+                            and 0 <= x <= width - size and 0 <= y <= height - size):
+                        raise ValidationError({"photo": "O enquadramento deve ficar dentro da imagem, com zoom de até 4 vezes."})
+                    normalized = normalized.crop((x, y, x + size, y + size))
                 normalized.thumbnail((512, 512))
                 output = BytesIO()
                 normalized.save(output, format="JPEG", quality=85)
