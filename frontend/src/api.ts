@@ -1,4 +1,4 @@
-export type User = { id: number; email: string; first_name: string }
+export type User = { id: number; email: string; first_name: string; photo_url: string | null }
 export type UserResponse = { user: User }
 export type FieldErrors = Record<string, string[]>
 
@@ -64,7 +64,7 @@ async function writeAuth<T>(method: 'POST' | 'PATCH', path: string, data: Record
   return write<T>(method, `auth/${path}/`, data)
 }
 
-async function write<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, data: unknown) {
+async function write<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, data: unknown) {
   // Buscar antes de cada escrita acompanha a rotação do CSRF, inclusive em outras abas.
   const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
   return request<T>(path, {
@@ -80,6 +80,21 @@ export function postAuth<T>(path: 'register' | 'login' | 'logout', data: Record<
 
 export function updateName(firstName: string) {
   return writeAuth<UserResponse>('PATCH', 'me', { first_name: firstName })
+}
+
+export async function uploadPhoto(photo: File) {
+  const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
+  const body = new FormData()
+  body.set('photo', photo)
+  return request<UserResponse>('auth/photo/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body })
+}
+export function removePhoto() { return write<UserResponse>('DELETE', 'auth/photo/', {}) }
+export function changePassword(current: string, password: string, confirmation: string) {
+  return write<{ detail: string }>('POST', 'auth/password/change/', { current_password: current, new_password: password, new_password_confirmation: confirmation })
+}
+export function requestPasswordReset(email: string) { return write<{ detail: string }>('POST', 'auth/password/reset/', { email }) }
+export function confirmPasswordReset(uid: string, token: string, password: string, confirmation: string) {
+  return write<{ detail: string }>('POST', 'auth/password/reset/confirm/', { uid, token, new_password: password, new_password_confirmation: confirmation })
 }
 
 export function isSessionExpired(error: unknown) {
