@@ -10,15 +10,15 @@ No Admin, demonstrações podem ser organizadas como **Permissão pendente**, se
 
 ## Perfil e segurança
 
-O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envie/substitua/remova foto privada e consulte o e-mail sem alterá-lo. Troca de senha exige a atual; Esqueci minha senha usa link temporário de uso único. No Compose local, mensagens aparecem somente no console do backend, **sem envio de e-mail real**. A migração aditiva `accounts/0002_user_photo` e Pillow 13.0.0 (lock com hashes) preservam contas e mídias existentes. Veja [atualização, sessão, fotos e roteiro](docs/experience-reorganization.md). Esta é a primeira de três entregas separadas, dependente dos PRs #5/#6 abertos.
+O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envie/substitua/remova foto privada e consulte o e-mail sem alterá-lo. Troca de senha exige a atual; Esqueci minha senha usa link temporário de uso único. No Compose local, mensagens aparecem somente no console do backend, **sem envio de e-mail real**. A migração aditiva `accounts/0002_user_photo` e Pillow 13.0.0 (lock com hashes) preservam contas e mídias existentes. Veja [atualização, sessão, fotos e roteiro](docs/experience-reorganization.md). A reorganização foi separada em três branches/PRs dependentes: perfil/segurança, fichas/progresso e grupos, sobre os PRs #5/#6. Para testar tudo junto, use `feat/groups-navigation`; comandos e roteiros estão no guia.
 
 ## Fichas e progresso
 
 Meus treinos separa Fichas de Progresso. Lista resumida, detalhes/editor próprios, retomada por Continuar treino e exclusão confirmada apenas do planejamento, bloqueada durante sessão em andamento. Progresso consulta séries realizadas por ID de origem e sessões paginadas; histórico, Último treino, grupos e cargas permanecem. GET `/api/workouts/sessions/` agora retorna `{count, next, previous, results}`. Veja [regras e roteiro de teste](docs/experience-reorganization.md#entrega-2--fichas-e-progresso).
 
-## Grupos privados (nova entrega)
+## Grupos privados
 
-A área **Grupos** permite criar/editar grupos, consultar membros, copiar convites com confirmação de entrada, sair, remover membros e encerrar como responsável. Convites expiram em 7 dias, podem ser revogados e têm somente hash salvo. Concluir treino não publica nada: **Compartilhar conclusão** exige escolher um grupo e confirmar. Só nome de exibição e data ficam visíveis, sem fichas/cargas/histórico. O autor pode retirar sua publicação; saída/remoção retira compartilhamentos desse grupo, preservando treinos pessoais.
+A área **Grupos** usa cartões compactos e abre o nome/descrição do grupo como cabeçalho, com **Atividades**, **Membros** e **Configurações** separados. Edição e convites ficam em Configurações conforme permissão; anteriores ficam recolhidos. Permite criar/editar grupos, consultar membros, copiar convites com confirmação de entrada, sair, remover membros e encerrar como responsável. Convites expiram em 7 dias, podem ser revogados e têm somente hash salvo. Concluir treino não publica nada: **Compartilhar conclusão** exige escolher um grupo e confirmar. Só nome de exibição e data ficam visíveis, sem fichas/cargas/histórico. O autor pode retirar sua publicação; saída/remoção retira compartilhamentos desse grupo, preservando treinos pessoais.
 
 A migração **challenges/0001_initial** só adiciona tabelas. Configure `APP_PUBLIC_ORIGIN=http://localhost:5173` no ambiente de desenvolvimento (padrão do Compose); links usam essa origem. **Localhost não permite que amigos acessem o notebook pela internet.** Não houve deploy. As duas entregas são separadas: ajustes do modal/carga no PR #5 e grupos em branch/PR dependentes dele. Veja [docs/groups.md](docs/groups.md) para modelos, API, atualização e roteiro com três contas.
 
@@ -108,7 +108,7 @@ Quando o Django estiver inicializando, abra <http://localhost:5173>. O React ver
 | GET | `/api/auth/csrf/` | Retorna `csrfToken` mascarado e define o cookie CSRF |
 | POST | `/api/auth/register/` | Recebe `first_name`, `email`, `password`, `password_confirmation`; cria conta sem privilégios |
 | POST | `/api/auth/login/` | Recebe `email`, `password`; inicia sessão e retorna dados básicos do usuário |
-| GET | `/api/auth/me/` | Retorna `id`, `email` e `first_name` do usuário autenticado |
+| GET | `/api/auth/me/` | Retorna `id`, `email`, `first_name` e `photo_url` privado do usuário autenticado |
 | PATCH | `/api/auth/me/` | Altera somente `first_name` do usuário da sessão e retorna seus dados básicos |
 | POST | `/api/auth/logout/` | Invalida a sessão no servidor e remove o cookie de sessão |
 
@@ -116,7 +116,7 @@ Todo POST e PATCH acima exige cookie CSRF e cabeçalho `X-CSRFToken`, incluindo 
 
 O e-mail inteiro é convertido para minúsculas e espaços externos são removidos, mantendo a política e as restrições do modelo existente. Os quatro validadores de senha do Django são aplicados com o usuário candidato, e senhas são salvas pelo manager que usa `set_password`. Senhas não são aparadas; os endpoints limitam sua entrada a 4096 caracteres. O cadastro aceita apenas os quatro campos documentados e rejeita campos administrativos.
 
-O campo **Como você quer ser chamado?** usa o `first_name` que já existia no usuário, com limite de **150 caracteres** no banco, na API e nos formulários. É obrigatório no cadastro e na edição: espaços externos são removidos, vazio/só espaços é recusado e acentos, espaços internos, hífens e apóstrofos são preservados. Não houve migração nem preenchimento artificial das contas antigas. Quem ainda não tem nome vê **Olá!**; quem cadastrou Gustavo vê **Olá, Gustavo!**, sem usar o e-mail como alternativa.
+O campo **Como você quer ser chamado?** usa o `first_name` que já existia no usuário, com limite de **150 caracteres** no banco, na API e nos formulários. É obrigatório no cadastro e na edição: espaços externos são removidos, vazio/só espaços é recusado e acentos, espaços internos, hífens e apóstrofos são preservados. O campo de nome não foi duplicado nem preenchido artificialmente nas contas antigas. Quem ainda não tem nome vê **Olá!**; quem cadastrou Gustavo vê **Olá, Gustavo!**, sem usar o e-mail como alternativa.
 
 Em **Meus treinos**, **Editar nome** abre um formulário simples com Salvar e Cancelar. A edição exige sessão e CSRF, aceita apenas `first_name` e salva em `request.user`, sem aceitar IDs como alvo. Atualiza a saudação na hora e persiste após recarregar. Senha, permissões e sessão não são alteradas.
 

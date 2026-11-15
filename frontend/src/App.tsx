@@ -185,7 +185,7 @@ export default function App() {
             {sessionWarning && <p className="notice notice--warning" role="status">{sessionWarning}</p>}
             {logoutError && <p className="notice notice--error" role="alert">{logoutError}</p>}
             {page === 'exercicios' && <ExerciseCatalog onSessionExpired={expireSession} />}
-            {page === 'perfil' && <Profile user={user} onSessionExpired={expireSession} onSaved={updatedUser => { sessionVersion.current += 1; setUser(updatedUser) }} />}
+            {page === 'perfil' && <Profile user={user} onSessionExpired={expireSession} onSaved={updatedUser => { sessionVersion.current += 1; setUser(current => current?.id === updatedUser.id ? updatedUser : current) }} />}
             {page === 'seguranca' && <Security onSessionExpired={expireSession} />}
             {page === 'grupos' && <Groups onSessionExpired={expireSession} initialId={joinedGroup} />}
             {page === 'convite' && <Invitation key={inviteToken} token={inviteToken} onSessionExpired={expireSession} onJoined={group => { setInviteToken(''); setJoinedGroup(group.id); setNotice({ kind: 'success', text: 'Você participa deste grupo. Seus treinos continuam privados.' }); navigate('grupos') }} onCancel={() => { setInviteToken(''); navigate('meus-treinos') }} />}

@@ -1,5 +1,32 @@
 # Registro de validação
 
+## Reorganização — entrega 3 e revisão integrada (15/11/2026)
+
+Branch feat/groups-navigation sobre 2bb40c3/PR #8, que depende de #7/#6/#5. Grupos separados de fichas e perfil em PR próprio; sem merge/deploy.
+
+- **221 testes completos aprovados em 138,322 s**, todos os apps/PostgreSQL isolado/0 silenced. Na etapa anterior, 220 passaram; o caso adicional cobre checksum PNG inválido, confirmado em memória como SyntaxError do Pillow e agora respondido com 400 sem gravar foto. Essa pequena correção de integração foi isolada em commit próprio da branch final.
+- **29 testes de grupos aprovados em 5,762 s**, incluindo três contas, privacidade, CSRF, convites, revogação, concorrência e compartilhamento explícito. Não houve mudança de modelos/permissões de grupos.
+- check --database default sem problemas; makemigrations --check sem mudanças; migrate --check sem pendências. A única migração nova da sequência é accounts/0002, já aplicada no banco existente.
+- Os **quatro testes Node** (groups, account, progress, demonstrations) e o **build TypeScript/Vite** passaram no Compose com Node fixado; build/contratos também foram executados no host durante as etapas. HTML inicial de listagem/detalhes de grupos tem uma visualização por vez; testes de HTML não simulam cliques.
+- Comparação final: contagens/hashes dos **12 modelos existentes e 21 arquivos / 9.823.586 bytes** iguais ao início, projetando os campos anteriores do usuário. Nome/senha/sessões, grupos/convites, fichas/sessões/séries e mídias preservados. Nenhum fixture, foto, convite, treino ou e-mail de teste criado no banco normal. Arquivos de validação locais ignorados pelo Git.
+- Código de ExerciseCatalog, ExerciseGroups, Demonstrations e SessionRunner igual à base. A função Invitation foi comparada integralmente e permaneceu igual. CSS novo usa classes próprias; a atualização assíncrona de perfil confere a identidade ainda conectada antes de aplicar resposta.
+
+### Retomada após interrupção
+
+Após Esc e a interface de controle permanecer em Reconectando, a retomada confirmou a branch feat/groups-navigation, o commit local 3c82b45 (PNG/teste) e as alterações de grupos ainda sem commit. PR #7/92a12f3 e #8/2bb40c3 conferidos no remoto, abertos e sem merge. Não houve troca de branch ou descarte.
+
+Não havia testes/builds em execução: no backend, somente runserver e seu recarregador; no frontend, somente o Vite. O processo Docker observado era da própria inspeção, sem auxiliar travado a encerrar. A suíte de 221 testes, os quatro scripts Node e o build já haviam terminado com sucesso antes da interrupção; não foram repetidos, nem a revisão visual. O tamanho das mídias neste registro foi corrigido usando o snapshot existente: 9.823.586 bytes, com igualdade antes/depois já confirmada.
+
+### Revisão visual realmente executada
+
+A conexão direta de navegador continuou sem host, mas **o controle nativo do Edge funcionou**. Janela ativada, desktop (960 e depois 1920px) e **emulação 400 × 800**, dimensões confirmadas na ferramenta do navegador. Não equivale a teste em celular físico.
+
+Observados: menu/perfil/e-mail somente consulta; foco visível por Tab e títulos sem contorno; Fichas/Progresso separados; cartões de grupos, nome/descrição como cabeçalho, entrada em Atividades, Membros e Configurações distintos; convites anteriores recolhidos; edição em página própria, Tab no nome e Cancelar sem alterações. Nenhum botão destrutivo/Salvar/Gerar convite foi acionado no grupo real.
+
+No catálogo aprovado, busca por nome trouxe dois exercícios reais, agrupamento preservado, um botão Ver execução habilitado e outro desabilitado com a mensagem. Um **GIF existente** abriu no modal em 400 × 800, carregou a imagem, alternou Reproduzir/Parar, mostrou Animação parada ao parar e fechou por Escape; a captura confirmou retorno de foco visível ao botão. Busca foi limpa (56 exercícios novamente) e ferramentas de desenvolvedor fechadas ao terminar. Nenhum arquivo/status/crédito mudou.
+
+Limites reais: não alterei senha/foto, criei conta ou excluí ficha real no navegador. Esses fluxos, preservação de histórico e permissões foram testados por API/banco/armazenamento isolados; roteiro manual completo em experience-reorganization.md. Vídeo no navegador, celular físico e fluxo completo com três contas no navegador não foram validados. A ferramenta tem atraso de atualização/limitações de geometria, especialmente na emulação reduzida; não foi usado acesso alternativo para contornar segurança.
+
 ## Reorganização — entrega 2: fichas e progresso (15/11/2026)
 
 Branch feat/workouts-and-progress, base 92a12f3 do PR #7; dependência #7 → #6 → #5, sem merge/deploy. Não há migração ou dependência nova.

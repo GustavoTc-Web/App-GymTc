@@ -38,7 +38,7 @@ def prepare_photo(upload):
                 output = BytesIO()
                 normalized.save(output, format="JPEG", quality=85)
         return ContentFile(output.getvalue(), name=f"{uuid.uuid4().hex}.jpg")
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombWarning, Image.DecompressionBombError):
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, EOFError, Image.DecompressionBombWarning, Image.DecompressionBombError):
         raise ValidationError({"photo": "Envie uma imagem válida, sem animação, com até 4096 × 4096 pixels."}) from None
 
 

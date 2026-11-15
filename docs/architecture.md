@@ -106,7 +106,7 @@ O `ScopedRateThrottle` limita login a 10 chamadas/minuto e cadastro a 5/hora, po
 
 Página e API deverão compartilhar uma origem HTTPS. `DEBUG=false` ativa Secure nos cookies de sessão e CSRF; HttpOnly e SameSite=Lax permanecem ativos. Hosts e origens CSRF devem conter somente os domínios HTTPS reais, e o domínio dos cookies continua restrito ao host. Configurar detecção de HTTPS atrás de um proxy confiável, redirecionamento e HSTS faz parte da preparação de produção detalhada no README. Não há necessidade de CORS enquanto esse desenho de mesma origem for mantido.
 
-**Antes da abertura pública:** implementar recuperação de senha e verificação de e-mail, revisar limitação de tentativas e política de cadastro, gerenciar segredos, testar backups, restringir a credencial do banco e agendar limpeza de sessões expiradas. Esses recursos não foram implementados nesta etapa.
+**Antes da abertura pública:** configurar transporte real para a recuperação de senha já implementada, entregar verificação de e-mail e revisar limitação de tentativas e política de cadastro, gerenciar segredos, testar backups, restringir a credencial do banco e agendar limpeza de sessões expiradas. Esses recursos não foram implementados nesta etapa.
 
 A paleta está centralizada em `frontend/src/styles.css`. Estados de sucesso, erro e aviso combinam texto e cores semânticas; foco tem contorno visível, campos têm labels e autocomplete, erros são associados aos campos e envios duplicados são bloqueados enquanto a operação está pendente. Os resultados numéricos de contraste estão em `validation.md`.
 
@@ -152,7 +152,7 @@ Compartilhar exige escolher uma sessão própria concluída e um grupo do qual a
 
 ## Sequência das próximas etapas
 
-1. Completar a preparação de autenticação para abertura pública: verificação de e-mail, recuperação de senha e proteção de abuso na infraestrutura. Cadastro, login, consulta de sessão e logout já foram implementados com sessão e CSRF.
+1. Completar a preparação de autenticação para abertura pública: verificação de e-mail, transporte real da recuperação e proteção de abuso na infraestrutura. Cadastro, login, consulta de sessão e logout já foram implementados com sessão e CSRF.
 2. Catálogo mínimo e fichas com prescrição de séries/repetições, autenticação e isolamento: implementados. Revisar a experiência antes de ampliar o domínio.
 3. Sessões, registro por série, retomada, cancelamento e histórico simples: implementados com testes de integridade e preservação histórica.
 4. Evolução e comparações: futuras, após definir unidade, convenção e contexto de carga por exercício.
@@ -176,3 +176,7 @@ A etapa de perfil reutiliza first_name, adiciona somente User.photo (accounts/00
 ## Fichas e progresso — reorganização
 
 Não há mudança de modelo ou migração: exclusão usa as relações existentes, CASCADE somente para itens planejados e SET_NULL da ficha no histórico. Lock de usuário/ficha na mesma ordem do início evita exclusão concorrente de uma ficha sendo iniciada. Progresso deriva exclusivamente de sessões próprias concluídas/séries realizadas, por source_exercise_id; origem nula é apresentada por ocorrência, sem agrupamento por nome. Sessões e ocorrências usam páginas de 20, com prefetch e consulta de detalhes sob demanda. React mantém editor/registro montados ao alternar áreas. Contratos, privacidade e roteiro em [experience-reorganization.md](experience-reorganization.md#entrega-2--fichas-e-progresso).
+
+## Áreas de grupos — reorganização
+
+GroupDetails abre Atividades e separa Membros/Configurações. Cabeçalho usa o grupo; formulários próprios, convites ativos/anteriores e ações destrutivas separadas. Apenas dados da área ativa são consultados. Contratos de segurança, consentimento e modelos não mudam; não há migração. CSS é limitado a grupos, preservando Exercícios. A sequência dos três PRs e os limites de validação estão em [experience-reorganization.md](experience-reorganization.md).
