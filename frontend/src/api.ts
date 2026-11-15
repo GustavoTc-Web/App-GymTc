@@ -207,9 +207,15 @@ export function saveSessionProgress(id: number, revision: number, sets: SetInput
 export function endWorkoutSession(id: number, revision: number, action: 'completed' | 'cancelled') {
   return write<WorkoutSession>('POST', `workouts/sessions/${id}/`, { revision, action })
 }
-export function getSessionHistory(signal: AbortSignal) {
-  return request<SessionSummary[]>('workouts/sessions/', { signal })
+export type PageResult<T> = { count: number; next: string | null; previous: string | null; results: T[] }
+export function getSessionHistory(signal: AbortSignal, page = 1) {
+  return request<PageResult<SessionSummary>>(`workouts/sessions/?page=${page}`, { signal })
 }
+export function deleteWorkout(id: number) { return write<{ detail: string }>('DELETE', `workouts/${id}/`, {}) }
+export type ProgressOrigin = { id: number; name: string; equipment_label: string; is_active: boolean }
+export type ExerciseProgress = { id: number; source_exercise_id: number | null; exercise_name: string; ended_at: string; position: number; sets: { position: number; load_kg: string; repetitions: number }[] }
+export function getProgressOrigins(signal: AbortSignal) { return request<{ origins: ProgressOrigin[]; has_removed_origins: boolean }>('workouts/progress/origins/', { signal }) }
+export function getExerciseProgress(origin: string, page: number, signal: AbortSignal) { return request<PageResult<ExerciseProgress>>(`workouts/progress/exercises/?origin=${encodeURIComponent(origin)}&page=${page}`, { signal }) }
 export function getWorkoutSession(id: number) {
   return request<WorkoutSession>(`workouts/sessions/${id}/`)
 }

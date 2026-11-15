@@ -31,6 +31,7 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [added, setAdded] = useState('')
+  const [dirty, setDirty] = useState(false)
   const pending = useRef(false)
   const mounted = useRef(true)
   const title = useRef<HTMLHeadingElement>(null)
@@ -43,9 +44,16 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
     return () => { mounted.current = false }
   }, [])
   useEffect(() => { if (error && !saving) alert.current?.focus() }, [error, saving])
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   function add(exercise: Exercise) {
     if (busy) return
+    setDirty(true)
     setItems(current => [...current, {
       key: crypto.randomUUID(), exercise: { ...exercise, is_active: true },
       sets: '3', repetitions_min: '8', repetitions_max: '12',
@@ -54,6 +62,7 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
   }
 
   function move(index: number, direction: number) {
+    setDirty(true)
     setItems(current => {
       const next = [...current]
       const destination = index + direction
@@ -64,6 +73,7 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
   }
 
   function change(key: string, field: 'sets' | 'repetitions_min' | 'repetitions_max', value: string) {
+    setDirty(true)
     setItems(current => current.map(item => item.key === key ? { ...item, [field]: value } : item))
   }
 
@@ -102,11 +112,11 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
   }
 
   function cancel() {
-    if (window.confirm('Descartar as alterações deste formulário e voltar à lista?')) onCancel()
+    if (!dirty || window.confirm('Descartar as alterações deste formulário e voltar à ficha?')) onCancel()
   }
 
   return <section aria-labelledby="workout-editor-title" className="workout-editor">
-    <h2 id="workout-editor-title" ref={title} tabIndex={-1}>{workout ? 'Editar treino' : 'Criar treino'}</h2>
+    <h2 id="workout-editor-title" className="page-title" ref={title} tabIndex={-1}>{workout ? 'Editar treino' : 'Criar treino'}</h2>
     {workout && !workout.is_active && <p className="notice notice--warning">Esta ficha está arquivada. Editar não a reativa.</p>}
     <p className="secondary">Planeje sua ficha. É possível salvar sem exercícios e continuar depois.</p>
     <form onSubmit={save} aria-busy={saving}>
@@ -114,11 +124,11 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
         <legend className="sr-only">Dados e exercícios da ficha</legend>
         <div className="field">
           <label htmlFor="workout-name">Nome do treino</label>
-          <input id="workout-name" name="name" required maxLength={100} value={name} onChange={event => setName(event.target.value)} autoComplete="off" />
+          <input id="workout-name" name="name" required maxLength={100} value={name} onChange={event => { setName(event.target.value); setDirty(true) }} autoComplete="off" />
         </div>
         <div className="field">
           <label htmlFor="workout-description">Descrição (opcional)</label>
-          <textarea id="workout-description" name="description" rows={3} maxLength={5000} value={description} onChange={event => setDescription(event.target.value)} />
+          <textarea id="workout-description" name="description" rows={3} maxLength={5000} value={description} onChange={event => { setDescription(event.target.value); setDirty(true) }} />
         </div>
         <h3>Exercícios da ficha</h3>
         {items.length === 0 && <p className="secondary">Nenhum exercício adicionado. Use o catálogo abaixo ou salve a ficha vazia.</p>}
@@ -137,7 +147,7 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
             <div className="item-actions">
               <button type="button" className="button button--secondary" disabled={index === 0} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para cima`} onClick={() => move(index, -1)}>↑ Subir</button>
               <button type="button" className="button button--secondary" disabled={index === items.length - 1} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para baixo`} onClick={() => move(index, 1)}>↓ Descer</button>
-              <button type="button" className="button button--secondary" aria-label={`Remover ${item.exercise.name}, item ${index + 1}, da ficha`} onClick={() => setItems(current => current.filter(entry => entry.key !== item.key))}>Remover</button>
+              <button type="button" className="button button--secondary" aria-label={`Remover ${item.exercise.name}, item ${index + 1}, da ficha`} onClick={() => { setDirty(true); setItems(current => current.filter(entry => entry.key !== item.key)) }}>Remover</button>
             </div>
           </li>)}
         </ol>

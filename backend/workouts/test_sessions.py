@@ -118,7 +118,7 @@ class SessionAPITests(TestCase):
         self.assertEqual(self.end(saved).json(), ended)
         self.assertEqual(self.start(key=key).json(), ended)
         self.assertEqual(WorkoutSession.objects.count(), 1)
-        self.assertEqual(len(self.client.get(self.list_url).json()), 1)
+        self.assertEqual(len(self.client.get(self.list_url).json()["results"]), 1)
         self.assertEqual(self.start().status_code, 201)
 
     def test_cancel_is_idempotent_and_excluded_from_history(self):
@@ -127,7 +127,7 @@ class SessionAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "cancelled")
         self.assertEqual(self.end(session, "cancelled").json(), response.json())
-        self.assertEqual(self.client.get(self.list_url).json(), [])
+        self.assertEqual(self.client.get(self.list_url).json()["results"], [])
         self.assertIsNone(self.client.get(self.current_url).json()["session"])
         self.assertEqual(self.end(session).status_code, 409)
         self.assertEqual(self.save(session).status_code, 409)
@@ -197,7 +197,7 @@ class SessionAPITests(TestCase):
         foreign_set.load_kg, foreign_set.repetitions, foreign_set.completed = 10, 5, True
         foreign_set.save()
         end_session(self.other, foreign.pk, {"action": "completed", "revision": 0})
-        self.assertEqual(self.client.get(self.list_url).json(), [])
+        self.assertEqual(self.client.get(self.list_url).json()["results"], [])
 
     def test_extra_fields_and_duplicate_set_ids_rejected(self):
         self.assertEqual(self.write("post", self.list_url, {"workout_id": self.workout.pk, "start_key": str(uuid.uuid4()), "owner": self.other.pk}).status_code, 400)
@@ -244,7 +244,7 @@ class SessionAPITests(TestCase):
         # A referência viva de origem também fica nula; as cópias não mudam.
         expected["exercises"][0]["source_exercise"] = None
         self.assertEqual(self.client.get(self.detail(session)).json(), expected)
-        self.assertEqual(len(self.client.get(self.list_url).json()), 1)
+        self.assertEqual(len(self.client.get(self.list_url).json()["results"]), 1)
 
     def test_stale_revision_rejected_and_identical_retry_does_not_mutate(self):
         initial = self.started()
