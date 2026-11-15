@@ -7,8 +7,8 @@ Em 15/11/2026, os PRs [#5](https://github.com/GustavoTc-Web/App-GymTc/pull/5) e 
 As entregas têm branches e PRs separados, sem merge/deploy:
 
 1. `feat/profile-and-security`, [PR #7](https://github.com/GustavoTc-Web/App-GymTc/pull/7), commit `92a12f3`, baseada em `feat/private-friend-groups`: perfil e segurança.
-2. `feat/workouts-and-progress`, baseada na primeira: fichas e progresso.
-3. `feat/groups-navigation`, a criar a partir da segunda: navegação de grupos.
+2. `feat/workouts-and-progress`, [PR #8](https://github.com/GustavoTc-Web/App-GymTc/pull/8), commit `2bb40c3`, baseada na primeira: fichas e progresso.
+3. `feat/groups-navigation`, baseada na segunda: navegação de grupos, em PR próprio.
 
 Cada PR deve mostrar apenas sua entrega contra a branch anterior. Revisar #5 → #6 → perfil → fichas/progresso → grupos. Ajustar a base dos PRs quando o anterior for integrado, sem force push ou reescrita nesta tarefa.
 
@@ -26,7 +26,7 @@ Upload/substituição e remoção exigem sessão e CSRF. O alvo é sempre a pess
 
 Troca autenticada usa `PasswordChangeForm`: exige senha atual, nova senha/confirmação e os validadores do Django. `update_session_auth_hash` mantém a sessão atual e renova sua chave; as outras sessões dessa conta são invalidadas pelo hash ao próximo acesso. Redefinição usa `PasswordResetForm`, `default_token_generator` e `SetPasswordForm`, conforme os [mecanismos nativos do Django 5.2](https://docs.djangoproject.com/en/5.2/topics/auth/default/).
 
-O link expira em **uma hora**. Não há tabela de token puro nem token nas respostas comuns da API. UID/token ficam no fragmento `/#/redefinir-senha/<uid>/<token>`, enviado à confirmação somente no corpo JSON. O backend bloqueia a linha do usuário antes de conferir e salvar, tornando duas confirmações concorrentes de uso único. Mudar senha, redefinir ou um login posterior à geração invalidam o token pelo mecanismo nativo. Não há login automático após redefinir; a sessão desta aba é encerrada, e as demais da conta ficam inválidas pelo hash na próxima consulta. Recuperação não modifica nome/foto/e-mail.
+O link expira em **uma hora**. Não há tabela de token puro nem token nas respostas comuns da API. UID/token ficam no fragmento `/#/redefinir-senha/<uid>/<token>`, enviado à confirmação somente no corpo JSON. O backend bloqueia a linha do usuário antes de conferir e salvar, tornando duas confirmações concorrentes de uso único. Mudar senha, redefinir ou um login posterior à geração invalidam o token pelo mecanismo nativo. Não há login automático após redefinir; a sessão do navegador usado na redefinição é encerrada, e as demais sessões independentes da conta ficam inválidas pelo hash na próxima consulta. Recuperação não modifica nome/foto/e-mail.
 
 E-mail existente, inexistente, inativo ou conta sem senha utilizável recebem a mesma resposta genérica. Formato de e-mail inválido retorna validação. Há limites DRF de 5 pedidos de redefinição/hora por IP, 10 confirmações/hora por IP, 10 trocas/hora por usuário e 30 alterações de foto/hora por usuário. São aproximados, por processo/cache local; antes de abrir ao público, usar limites na infraestrutura/cache compartilhado e revisar diferenças de tempo do envio síncrono que podem facilitar enumeração. Não registrar corpos, cookies ou links na infraestrutura.
 
@@ -78,7 +78,7 @@ Em outro ambiente, configurar `DJANGO_EMAIL_BACKEND`, `DJANGO_DEFAULT_FROM_EMAIL
 
 1. Use **conta de teste** em `http://localhost:5173`. Abra o menu por clique/teclado, Meu perfil, edite nome e confira cabeçalho/saudação após recarregar. E-mail não pode ser editado; Meus treinos não contém Editar nome.
 2. Envie JPEG/PNG/WebP de teste, recarregue e confira a foto. Substitua e remova; iniciais retornam. Outro usuário/aba anônima não deve acessar a URL da foto. Tente texto renomeado para `.jpg`, GIF e arquivo acima de 3 MB: erro sem substituir a foto válida. Não use fotos/dados pessoais para validar.
-3. Segurança: em conta de teste, senha atual errada e confirmação diferente devem falhar; troca válida mantém esta sessão. Outra janela autenticada dessa mesma conta deve pedir login no próximo acesso. Não altere a senha da conta principal para testar.
+3. Segurança: em conta de teste, senha atual errada e confirmação diferente devem falhar; troca válida mantém esta sessão. Outro perfil de navegador ou janela anônima, com sessão independente dessa mesma conta, deve pedir login no próximo acesso. Não altere a senha da conta principal para testar.
 4. Em login, Esqueci minha senha. Peça para a conta de teste. Localize o e-mail com `docker compose logs --since=5m backend`, copie o link privadamente e redefina. E-mail inexistente deve ter a mesma resposta. Reutilizar o link falha; validade e concorrência são cobertas nos testes. Nada foi enviado a um servidor de e-mail real.
 5. Confira Tab/Shift+Tab, Escape no menu, labels, foco visível dos controles, títulos sem contorno grande e largura de celular. Fotografias/senhas e envio completo no navegador ainda precisam desse roteiro; os testes automatizados usam dados isolados.
 
@@ -89,8 +89,6 @@ docker compose exec -T backend python manage.py test --verbosity 1
 docker compose exec -T frontend node --experimental-strip-types tests/account.mjs
 docker compose exec -T frontend npm run build
 ```
-
-Os resultados reais, incluindo limites da revisão visual, estão em [validation.md](validation.md). Localhost continua sem acesso dos amigos pela internet; não houve deploy.
 
 ## Entrega 2 — fichas e progresso
 
@@ -134,3 +132,59 @@ docker compose exec -T backend python manage.py test workouts --verbosity 1
 docker compose exec -T frontend node --experimental-strip-types tests/progress.mjs
 docker compose exec -T frontend npm run build
 ```
+
+## Entrega 3 — navegação de grupos
+
+Base: `feat/workouts-and-progress/2bb40c3`, PR #8, dependente de #7/#6/#5. Organização da interface e documentação, sem migração ou dependência nova. A revisão integrada também cobre um PNG com checksum inválido: o SyntaxError/EOFError do decodificador agora vira erro de validação 400, sem trocar a foto; correção pequena da entrega 1, em commit separado. Contratos/permissões dos grupos permanecem.
+
+A listagem alinha **Grupos / Criar grupo** e usa cartões compactos com nome, descrição resumida e Abrir grupo. A descrição completa está no detalhe. Ao abrir, **nome e descrição do grupo** são o cabeçalho principal; não há título genérico Grupos repetido acima. A navegação interna separa:
+
+- **Atividades**, inicial: conclusões compartilhadas e paginação existente, sem controles de edição/convites entre as publicações.
+- **Membros**: participantes/identificação do responsável e remoção conforme permissão.
+- **Configurações**: edição do grupo e convites somente para o responsável. Convites ativos primeiro, expirados/revogados em **Convites anteriores**, recolhido. Saída/encerramento ficam em área separada e mantêm confirmação/explicação sobre responsável com outros membros. O membro comum encontra apenas suas ações de participação nessa área.
+
+Criar e Editar grupo abrem formulário próprio, com Salvar/Cancelar, campos preservados em erro e bloqueio de duplicação. Cancelar alterações pede confirmação; edição alterada avisa ao recarregar. Textos repetitivos foram reduzidos; avisos de saída, perda de acesso e convites ficam próximos da ação. Mudar a área interna não gera convites nem compartilha dados. Apenas a área ativa busca seus dados: atividades nas páginas de Atividades, convites nas Configurações do responsável, evitando chamadas de convites em cada paginação de atividades.
+
+O fluxo de convite foi preservado integralmente. Nenhuma atividade antiga é publicada; consentimento, retirada, paginação e privacidade permanecem no backend original. A atualização de perfil no App também confere se a conta ainda é a mesma antes de aplicar resposta assíncrona, evitando restaurar usuário após logout. Não foram alterados catálogo, agrupamento de exercícios, filtros, demonstrações ou SessionRunner; o CSS novo usa seletores próprios de grupos.
+
+### Atualizar a sequência completa
+
+Para testar as três entregas juntas, use a última branch, que contém as anteriores. Preserve `.env`/volumes e alterações locais:
+
+```powershell
+git fetch origin
+git switch feat/groups-navigation
+git pull --ff-only
+docker compose build backend frontend
+docker compose up -d db
+docker compose run --rm backend python manage.py migrate --noinput
+docker compose up -d
+docker compose exec -T backend python manage.py check --database default
+docker compose exec -T backend python manage.py migrate --check
+docker compose exec -T frontend npm run build
+```
+
+A única migração nova nesta sequência é accounts/0002 (mais as anteriores pendentes, se sua instalação ainda não as tiver). Não gere migrações adicionais nem remova volumes. Para revisar entregas isoladamente, use a branch do PR correspondente; a nova coluna de foto exige migração antes de usar as telas de conta.
+
+### Roteiro manual da entrega 3
+
+1. Com responsável e membro em contas de teste, abra Grupos. Confira cartões/título/ação principal e descrição completa no detalhe. Ao abrir, Atividades deve ser selecionada, sem formulário ou convites no meio da lista.
+2. Membros mostra apenas participantes e ações permitidas. Em Configurações, responsável pode abrir Editar grupo; o formulário deve ocupar visualização própria. Altere e cancele com confirmação ou salve; erro de conexão deve manter campos.
+3. Em grupo de teste, gere/copie convite e depois revogue. Ativos ficam primeiro; anteriores, recolhidos. Membro comum não vê edição/convites/encerramento e a API continua negando essas operações. Não gere/revogue convites do grupo real só para validar.
+4. Confira atividades paginadas/compartilhamento explícito e cancelamento das confirmações de sair/remover/encerrar. Não confirme ações destrutivas em dados reais.
+5. Repita em desktop e emulação 400 × 800, Tab/Shift+Tab e Escape. No catálogo, filtre um exercício com GIF já cadastrado: Ver execução deve abrir o modal, reproduzir/parar, manter Animação parada e fechar com Escape devolvendo o foco. Sem mídia, o botão continua visível/desabilitado. Nada deve ser adicionado à ficha por abrir demonstração.
+
+Validação automatizada da interface/cliente, sem banco normal:
+
+```powershell
+docker compose exec -T backend python manage.py test challenges --verbosity 1
+docker compose exec -T frontend node --experimental-strip-types tests/groups.mjs
+docker compose exec -T frontend node --experimental-strip-types tests/account.mjs
+docker compose exec -T frontend node --experimental-strip-types tests/progress.mjs
+docker compose exec -T frontend node --experimental-strip-types tests/demonstrations.mjs
+docker compose exec -T frontend npm run build
+```
+
+A revisão nativa do Edge confirmou desktop e emulação 400 × 800, áreas do grupo, edição sem salvar, foco do campo por Tab, catálogo/busca/agrupamento e GIF existente no modal com reproduzir/parar/Escape/retorno visível de foco. Não houve edição de registros reais. Troca/reset de senha, upload de foto e exclusão de ficha foram testados na API isolada, não executados na conta real pelo navegador. Vídeo no browser e celular físico permanecem sem validação nesta etapa.
+
+Os resultados reais, incluindo limites da revisão visual, estão em [validation.md](validation.md). Localhost continua sem acesso dos amigos pela internet; não houve deploy.

@@ -1,5 +1,7 @@
 # Grupos privados de amigos
 
+**Atualização de interface, 15/11/2026:** cartões compactos e áreas Atividades/Membros/Configurações, com edição própria e convites anteriores recolhidos. Modelos/permissões abaixo permanecem. A branch feat/groups-navigation depende do PR #8 (fichas/progresso), que depende de #7 (perfil), #6 e #5. Veja [experience-reorganization.md](experience-reorganization.md) para comandos e roteiro da sequência completa.
+
 ## Entregas e dependência
 
 A entrega 1 atualiza o [PR #5](https://github.com/GustavoTc-Web/App-GymTc/pull/5), na branch `feat/local-pending-demonstrations`, com o commit `7194c05`: fechamento único do modal, controle único de GIF e orientação de peso **por halter**, sem conversão dos valores existentes.

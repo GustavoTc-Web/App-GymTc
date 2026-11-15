@@ -79,6 +79,11 @@ const props = { onSessionExpired() {} }
 const groups = renderToStaticMarkup(createElement(Groups, { ...props, initialId: null }))
 assert(groups.includes('Carregando grupos…') && groups.includes('Criar grupo'))
 assert(groups.includes('tabindex="-1"') && groups.includes('Grupos'))
+assert(!groups.includes('<form'))
+const groupDetail = renderToStaticMarkup(createElement(Groups, { ...props, initialId: 7 }))
+assert(groupDetail.includes('Voltar aos grupos') && groupDetail.includes('Carregando grupo…'))
+assert.equal((groupDetail.match(/<h1\b/g) || []).length, 1)
+assert(!groupDetail.includes('id="groups-title"') && !groupDetail.includes('Criar grupo'))
 const invitation = renderToStaticMarkup(createElement(Invitation, { ...props, token, onJoined() {}, onCancel() {} }))
 assert(invitation.includes('Consultando convite…') && invitation.includes('Voltar sem entrar'))
 assert(!invitation.includes('Confirmar entrada no grupo')) // só após prévia válida
