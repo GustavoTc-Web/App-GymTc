@@ -195,7 +195,7 @@ export type SessionSet = { id: number; position: number; load_kg: string | null;
 export type SessionExercise = {
   source_exercise: number | null
   demonstration_exercise: DemonstrationExercise | null
-  id: number; exercise_name: string; muscle_group_label: string; equipment_label: string
+  id: number; exercise_name: string; muscle_group_label: string; equipment: string; equipment_label: string
   position: number; planned_sets: number; repetitions_min: number; repetitions_max: number; sets: SessionSet[]
 }
 export type SessionSummary = {

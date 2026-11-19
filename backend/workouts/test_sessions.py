@@ -63,6 +63,9 @@ class SessionAPITests(TestCase):
 
     def test_start_snapshot_and_blank_series(self):
         session = self.started()
+        self.assert_blank_snapshot(session)
+
+    def assert_blank_snapshot(self, session):
         self.assertEqual(session["workout_name"], self.workout.name)
         self.assertEqual(session["status"], "in_progress")
         self.assertIsNone(session["ended_at"])
@@ -79,6 +82,27 @@ class SessionAPITests(TestCase):
         self.assertEqual(self.client.get(self.current_url).json()["session"], session)
         self.assertEqual(self.client.get(self.detail(session)).json(), session)
         self.assertIn("no-store", self.client.get(self.detail(session))["Cache-Control"])
+
+    def test_two_sets_resume_and_become_next_sessions_reference(self):
+        session = self.started()
+        rows = [
+            {"id": row["id"], "load_kg": load, "repetitions": reps, "completed": True}
+            for row, (load, reps) in zip(session["exercises"][0]["sets"], [("36.000", 8), ("38.500", 6)], strict=True)
+        ]
+        saved = self.write("put", self.detail(session), {"revision": session["revision"], "sets": rows})
+        self.assertEqual(saved.status_code, 200)
+        resumed = self.client.get(self.current_url).json()["session"]
+        for expected, actual in zip(rows, resumed["exercises"][0]["sets"], strict=True):
+            self.assertEqual(expected, {key: actual[key] for key in expected})
+        self.assertEqual(self.end(resumed).status_code, 200)
+        following = self.started()
+        self.assertNotEqual(following["id"], session["id"])
+        self.assert_blank_snapshot(following)
+        url = reverse("workouts:last-performance", args=[following["id"]])
+        previous = self.client.get(url).json()["references"][0]["last_performance"]
+        self.assertEqual(previous["session_id"], session["id"])
+        self.assertEqual([(s["position"], s["load_kg"], s["repetitions"]) for s in previous["occurrences"][0]["sets"]],
+                         [(1, "36.000", 8), (2, "38.500", 6)])
 
     def test_snapshot_preserves_order_and_repeated_exercises(self):
         WorkoutExercise.objects.create(workout=self.workout, exercise=self.exercise, position=3, sets=1, repetitions_min=4, repetitions_max=6)

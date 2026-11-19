@@ -98,7 +98,7 @@ export default function App() {
 
   useEffect(() => {
     const labels: Record<Page, string> = { login: 'Entrar', cadastro: 'Criar conta', 'meus-treinos': 'Meus treinos', exercicios: 'Exercícios', grupos: 'Grupos', convite: 'Convite', perfil: 'Meu perfil', seguranca: 'Segurança', 'esqueci-senha': 'Esqueci minha senha', 'redefinir-senha': 'Redefinir senha' }
-    document.title = `GymTC · ${labels[page]}`
+    document.title = `Iron Book · ${labels[page]}`
     // Mantém o destino acessível após a navegação; o CSS distingue título de controle.
     if (user && page === 'meus-treinos') pageTitle.current?.focus()
   }, [user?.id, page])
@@ -157,8 +157,8 @@ export default function App() {
   return (
     <div className={`app ${user ? 'app--signed-in' : ''}`}>
       <header className="site-header">
-        <a className="brand" href={user ? '#/meus-treinos' : '#/login'} aria-label="GymTC, início">
-          <span className="brand-mark" aria-hidden="true">G</span><span>Gym<span className="brand-accent">TC</span></span>
+        <a className="brand" href={user ? '#/meus-treinos' : '#/login'} aria-label="Iron Book, início">
+          <span className="brand-mark" aria-hidden="true">IB</span><span>Iron <span className="brand-accent">Book</span></span>
         </a>
         {user && <AccountMenu user={user} busy={loggingOut} onLogout={() => void signOut()} />}
       </header>
@@ -205,7 +205,7 @@ export default function App() {
         </>}
       </main>
 
-      <footer>GymTC <span aria-hidden="true">·</span> Sua evolução, um treino de cada vez.</footer>
+      <footer>Iron Book <span aria-hidden="true">·</span> Sua evolução, um treino de cada vez.</footer>
     </div>
   )
 }
