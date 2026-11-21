@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import ExerciseCatalog from './ExerciseCatalog'
 import { ApiError, isSessionExpired, saveWorkout } from './api'
 import type { Exercise, Workout } from './api'
+import { newRequestKey } from './newRequestKey'
 
 type DraftItem = {
   key: string
@@ -25,10 +26,11 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
   const [name, setName] = useState(workout?.name ?? '')
   const [description, setDescription] = useState(workout?.description ?? '')
   const [items, setItems] = useState<DraftItem[]>(() => (workout?.items ?? []).map(item => ({
-    key: crypto.randomUUID(), id: item.id, exercise: item.exercise,
+    key: newRequestKey(), id: item.id, exercise: item.exercise,
     sets: String(item.sets), repetitions_min: String(item.repetitions_min), repetitions_max: String(item.repetitions_max),
   })))
   const [saving, setSaving] = useState(false)
+  const [openGoal, setOpenGoal] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [added, setAdded] = useState('')
   const [dirty, setDirty] = useState(false)
@@ -55,10 +57,10 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
     if (busy) return
     setDirty(true)
     setItems(current => [...current, {
-      key: crypto.randomUUID(), exercise: { ...exercise, is_active: true },
+      key: newRequestKey(), exercise: { ...exercise, is_active: true },
       sets: '3', repetitions_min: '8', repetitions_max: '12',
     }])
-    setAdded(`${exercise.name} adicionado à ficha. Você pode ajustar séries e repetições acima.`)
+    setAdded(`${exercise.name} adicionado à ficha.`)
   }
 
   function move(index: number, direction: number) {
@@ -83,7 +85,14 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
     setError('')
     if (!name.trim()) { setError('Informe o nome do treino.'); return }
     for (const [index, item] of items.entries()) {
+      const values = [item.sets, item.repetitions_min, item.repetitions_max].map(Number)
+      if (values.some(value => !Number.isInteger(value) || value < 1 || value > 2147483647)) {
+        setOpenGoal(item.key)
+        setError(`Item ${index + 1}: informe números inteiros positivos dentro dos limites dos campos.`)
+        return
+      }
       if (Number(item.repetitions_max) < Number(item.repetitions_min)) {
+        setOpenGoal(item.key)
         setError(`Item ${index + 1}: as repetições máximas devem ser maiores ou iguais às mínimas.`)
         return
       }
@@ -133,21 +142,21 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
         <h3>Exercícios da ficha</h3>
         {items.length === 0 && <p className="secondary">Nenhum exercício adicionado. Use o catálogo abaixo ou salve a ficha vazia.</p>}
         <ol className="planned-items">
-          {items.map((item, index) => <li key={item.key} className="planned-item">
-            <h3>{index + 1}. {item.exercise.name}</h3>
-            <p className="secondary">{item.exercise.muscle_group_label} · {item.exercise.equipment_label}</p>
+          {items.map((item, index) => <li key={item.key} className="planned-item workout-plan-item">
+            <p className="workout-plan-summary"><strong>{item.exercise.name}</strong> · {item.sets || '—'} × {item.repetitions_min || '—'}–{item.repetitions_max || '—'}</p>
             {!item.exercise.is_active && <p className="notice notice--warning">Indisponível para novas inclusões. Este item pode ser mantido, ajustado ou removido.</p>}
-            <div className="prescription-fields">
-              {([['sets', 'Séries'], ['repetitions_min', 'Repetições mínimas'], ['repetitions_max', 'Repetições máximas']] as const).map(([field, label]) => <div className="field" key={field}>
+            <div className="workout-plan-actions">
+              <button type="button" className="button button--secondary" aria-expanded={openGoal === item.key} aria-controls={`goal-${item.key}`} onClick={() => setOpenGoal(current => current === item.key ? null : item.key)}>Ajustar meta<span className="sr-only"> de {item.exercise.name}, item {index + 1}</span></button>
+              <button type="button" className="button button--secondary" disabled={index === 0} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para cima`} onClick={() => move(index, -1)}>↑</button>
+              <button type="button" className="button button--secondary" disabled={index === items.length - 1} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para baixo`} onClick={() => move(index, 1)}>↓</button>
+              <button type="button" className="button button--secondary" aria-label={`Remover ${item.exercise.name}, item ${index + 1}, da ficha`} onClick={() => { setDirty(true); setItems(current => current.filter(entry => entry.key !== item.key)) }}>Remover</button>
+            </div>
+            <div id={`goal-${item.key}`} hidden={openGoal !== item.key} className="prescription-fields">
+              {openGoal === item.key && ([['sets', 'Séries'], ['repetitions_min', 'Repetições mínimas'], ['repetitions_max', 'Repetições máximas']] as const).map(([field, label]) => <div className="field" key={field}>
                 <label htmlFor={`${item.key}-${field}`}>{label}<span className="sr-only"> de {item.exercise.name}, item {index + 1}</span></label>
                 <input id={`${item.key}-${field}`} type="number" inputMode="numeric" min={1} max={2147483647} step={1} required
                   value={item[field]} onChange={event => change(item.key, field, event.target.value)} />
               </div>)}
-            </div>
-            <div className="item-actions">
-              <button type="button" className="button button--secondary" disabled={index === 0} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para cima`} onClick={() => move(index, -1)}>↑ Subir</button>
-              <button type="button" className="button button--secondary" disabled={index === items.length - 1} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para baixo`} onClick={() => move(index, 1)}>↓ Descer</button>
-              <button type="button" className="button button--secondary" aria-label={`Remover ${item.exercise.name}, item ${index + 1}, da ficha`} onClick={() => { setDirty(true); setItems(current => current.filter(entry => entry.key !== item.key)) }}>Remover</button>
             </div>
           </li>)}
         </ol>

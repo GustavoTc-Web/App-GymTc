@@ -5,6 +5,7 @@ import Progress from './Progress'
 import ShareCompletion from './ShareCompletion'
 import { ApiError, getCurrentSession, isSessionExpired, startWorkoutSession } from './api'
 import type { Workout, WorkoutSession } from './api'
+import { newRequestKey } from './newRequestKey'
 
 type Props = { disabled: boolean; onSessionExpired: () => void }
 
@@ -42,7 +43,7 @@ export default function Training({ disabled, onSessionExpired }: Props) {
   async function start(workout: Workout) {
     if (starting.current || disabled || current || loading || error) return
     starting.current = true
-    const key = keys.current.get(workout.id) ?? crypto.randomUUID()
+    const key = keys.current.get(workout.id) ?? newRequestKey()
     keys.current.set(workout.id, key)
     try {
       const session = await startWorkoutSession(workout.id, key)

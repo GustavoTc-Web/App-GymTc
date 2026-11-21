@@ -111,7 +111,7 @@ footer span { padding: 0 5px; }
 .form-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 textarea { resize: vertical; }
 textarea:hover:enabled { border-color: var(--color-text-secondary); }
-.workout-toolbar, .workout-actions, .item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.workout-toolbar, .workout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .workout-toolbar { justify-content: space-between; margin-bottom: 24px; }
 .workout-toolbar .field { margin: 0; min-width: 180px; flex: 1; }
 .workout-toolbar > .button { flex: 1; }
@@ -123,14 +123,20 @@ textarea:hover:enabled { border-color: var(--color-text-secondary); }
 .workout-summary li { padding: 4px 0 12px; }
 .workout-summary span { display: block; }
 .unavailable { color: var(--color-warning); font-size: 14px; }
-.workout-actions .button, .item-actions .button { flex: 1; }
-.item-actions .button { flex-basis: 90px; min-width: 88px; padding: 10px 12px; white-space: nowrap; }
+.workout-actions .button { flex: 1; }
 .workout-actions .button { flex-basis: 120px; }
 .workout-editor { padding-top: 8px; }
 .workout-editor > h2 { margin-top: 0; }
 .planned-items { margin-bottom: 24px; }
 .prescription-fields { display: grid; gap: 12px; }
 .prescription-fields .field { margin: 0 0 8px; min-width: 0; }
+.workout-editor .planned-items { gap: 8px; }
+.workout-editor .workout-plan-item { padding: 10px 12px; }
+.workout-plan-summary { margin: 0 0 6px; }
+.workout-plan-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.workout-plan-actions .button { padding: 6px 8px; min-height: 44px; min-width: 44px; font-size: .875rem; }
+.workout-plan-item .prescription-fields:not([hidden]) { margin-top: 12px; }
+.workout-plan-item .prescription-fields[hidden] { display: none; }
 .planned-item input { background: var(--color-background); }
 .exercise-picker { margin-top: 32px; border-top: 1px solid var(--color-border); padding-top: 24px; }
 .exercise-picker summary { cursor: pointer; min-height: 48px; padding: 10px 0; color: var(--color-accent); font-weight: 650; }
