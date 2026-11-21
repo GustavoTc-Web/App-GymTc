@@ -85,7 +85,8 @@ class WorkoutProgressView(APIView):
                         change = improvement(last, exercise, series)
                         references[key] = {
                             "exercise_id": exercise.pk, "exercise_name": exercise.exercise_name,
-                            "equipment": exercise.equipment, "session_id": session.pk,
+                            "equipment": exercise.equipment, "equipment_label": exercise.equipment_label,
+                            "session_id": session.pk,
                             "started_at": session.started_at, "series": row,
                             "improvement": change, "compared_week": last[3] if change else None,
                         }
@@ -93,7 +94,8 @@ class WorkoutProgressView(APIView):
                             previous[exercise_id] = (exercise.equipment, series.load_kg, series.repetitions, start)
                     exercises.append({
                         "id": exercise.pk, "name": exercise.exercise_name, "position": exercise.position,
-                        "equipment": exercise.equipment, "sets": series_details,
+                        "equipment": exercise.equipment, "equipment_label": exercise.equipment_label,
+                        "sets": series_details,
                     })
                 week_details.append({
                     "id": session.pk, "name": session.workout_name,

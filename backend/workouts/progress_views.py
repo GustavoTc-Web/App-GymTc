@@ -43,6 +43,8 @@ class ExerciseProgressView(APIView):
         page = paginator.paginate_queryset(records, request, view=self)
         return paginator.get_paginated_response([{
             "id": item.pk, "source_exercise_id": item.source_exercise_id, "exercise_name": item.exercise_name,
+            "session_id": item.session_id, "workout_name": item.session.workout_name,
+            "equipment": item.equipment, "equipment_label": item.equipment_label,
             "ended_at": item.session.ended_at, "position": item.position,
             "sets": [{"position": series.position, "load_kg": str(series.load_kg), "repetitions": series.repetitions} for series in item.sets.all()],
         } for item in page])

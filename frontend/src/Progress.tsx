@@ -7,12 +7,52 @@ import WorkoutProgress from './WorkoutProgress'
 
 type Props = { version: number; onSessionExpired: () => void }
 function errorText(error: unknown) { return error instanceof ApiError ? error.message : 'Não foi possível carregar o progresso. Verifique a conexão e tente novamente.' }
-function kg(value: string) { return Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' kg' }
+function HistorySeries({ sets, equipment }: {
+  sets: { position: number; load_kg: string | null; repetitions: number | null; completed?: boolean }[]
+  equipment: string
+}) {
+  const unit = equipment === 'dumbbell' ? 'kg por halter' : 'kg'
+  return <ul className="progress-series">
+    {sets.map(set => <li key={set.position}>
+      <span>Série {set.position}{set.completed === false && <small>Não realizada</small>}</span>
+      <strong>{set.load_kg === null ? '—' : Number(set.load_kg).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}
+        {set.load_kg !== null && <small>{unit}</small>}
+      </strong>
+      <strong>{set.repetitions ?? '—'}{set.repetitions !== null && <small>repetições</small>}</strong>
+    </li>)}
+  </ul>
+}
+
+function ExerciseSessionCards({ records }: { records: ExerciseProgress[] }) {
+  const sessions = new Map<number, ExerciseProgress[]>()
+  for (const record of records) {
+    const existing = sessions.get(record.session_id)
+    if (existing) existing.push(record)
+    else sessions.set(record.session_id, [record])
+  }
+  return <ul className="progress-records">
+    {Array.from(sessions, ([id, items]) => <li key={id} className="progress-card">
+      <header className="progress-card-heading">
+        <h3>{items[0].workout_name}</h3>
+        <time dateTime={items[0].ended_at}>{sessionDate(items[0].ended_at)}</time>
+      </header>
+      {items.map(item => <section className="progress-card-exercise" key={item.id}>
+        <h4>{item.exercise_name}</h4>
+        <p>{item.equipment_label}{items.length > 1 && ` · Posição ${item.position} na sessão`}</p>
+        <HistorySeries sets={item.sets} equipment={item.equipment} />
+      </section>)}
+    </li>)}
+  </ul>
+}
 
 export default function Progress({ active = true, ...props }: Props & { active?: boolean }) {
   const [view, setView] = useState<'exercise' | 'workout' | 'sessions'>('exercise')
-  return <section className="progress-page" aria-labelledby="progress-title"><h2 id="progress-title">Progresso</h2>
-    <nav className="section-tabs" aria-label="Consultar progresso">
+  return <section className="progress-page" aria-labelledby="progress-title">
+    <header className="progress-page-heading">
+      <h2 id="progress-title">Progresso</h2>
+      <p>Histórico e evolução dos seus treinos</p>
+    </header>
+    <nav className="section-tabs progress-filters" aria-label="Consultar progresso">
       <button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button>
       <button type="button" className="button button--secondary" aria-pressed={view === 'workout'} onClick={() => setView('workout')}>Por ficha</button>
       <button type="button" className="button button--secondary" aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessões</button>
@@ -67,10 +107,17 @@ function ExerciseHistory({ version, onSessionExpired }: Props) {
   return <div className="exercise-progress">
     {loadingOrigins && <p role="status">Carregando exercícios com registros…</p>}
     {failure && <div role="alert"><p className="notice notice--error">{failure}</p><button type="button" className="button button--secondary" disabled={loading || loadingOrigins} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div>}
-    {!loadingOrigins && !originsError && origins.length === 0 && !removed ? <p className="empty-state">Ainda não há séries realizadas em treinos concluídos.</p> : <div className="field"><label htmlFor="progress-origin">Exercício de origem</label><select id="progress-origin" value={origin} disabled={loadingOrigins} onChange={event => { setOrigin(event.target.value); setPage(1) }}><option value="">Selecione um exercício</option>{origins.map(item => <option key={item.id} value={item.id}>{item.name} · {item.equipment_label} · ID {item.id}{item.is_active ? '' : ' (inativo)'}</option>)}{removed && <option value="removed">Sem origem — registros individuais</option>}</select></div>}
+    {!loadingOrigins && !originsError && origins.length === 0 && !removed ? <p className="empty-state">Ainda não há séries realizadas em treinos concluídos.</p> : <div className="field progress-selector">
+      <label htmlFor="progress-origin">Exercício</label>
+      <select id="progress-origin" value={origin} disabled={loadingOrigins} onChange={event => { setOrigin(event.target.value); setPage(1) }}>
+        <option value="">Selecione um exercício</option>
+        {origins.map(item => <option key={item.id} value={item.id}>{item.name} · {item.equipment_label}{item.is_active ? '' : ' (inativo)'}</option>)}
+        {removed && <option value="removed">Exercícios sem vínculo</option>}
+      </select>
+    </div>}
     {origin === 'removed' && <p className="notice notice--warning">A origem foi removida. Cada ocorrência é apresentada separadamente; nomes iguais não identificam o mesmo exercício.</p>}
     {loading && origin && <p role="status">Carregando séries realizadas…</p>}
-    {result && (result.results.length === 0 ? <p className="empty-state">Nenhum registro concluído para esta origem.</p> : <ul className="progress-records">{result.results.map(item => <li key={item.id}><h3>{sessionDate(item.ended_at)}</h3><p className="secondary">{item.exercise_name} · Posição {item.position} na sessão</p><ul>{item.sets.map(set => <li key={set.position}>Série {set.position}: {kg(set.load_kg)} · {set.repetitions} repetições</li>)}</ul></li>)}</ul>)}
+    {result && (result.results.length === 0 ? <p className="empty-state">Nenhum registro concluído para este exercício.</p> : <ExerciseSessionCards records={result.results} />)}
     {result && <Pages result={result} page={page} busy={loading} onPage={setPage} />}
   </div>
 }
@@ -110,8 +157,31 @@ function SessionHistory({ version, onSessionExpired }: Props) {
   return <section aria-labelledby="session-history-title">
     <h3 ref={title} id="session-history-title" className="progress-heading" tabIndex={-1}>{detail ? 'Detalhes da sessão' : 'Sessões concluídas'}</h3>
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div>}
-    {detail ? <div className="session-history-detail"><button type="button" className="button button--secondary" onClick={() => setDetail(null)}>Voltar às sessões</button><h4>{detail.workout_name}</h4><p>{sessionDate(detail.ended_at || detail.started_at)} · Duração: {duration(detail.duration_seconds)}</p><ShareCompletion sessionId={detail.id} onSessionExpired={onSessionExpired} />{detail.exercises.map(exercise => <section key={exercise.id}><h4>{exercise.position}. {exercise.exercise_name}</h4><p className="secondary">{exercise.equipment_label}{exercise.source_exercise === null ? ' · Origem removida' : ''}</p><ul className="history-sets">{exercise.sets.map(set => <li key={set.id}>Série {set.position}: {set.completed ? 'Concluída' : 'Não realizada'} · {set.load_kg === null ? 'Carga não preenchida' : kg(set.load_kg)} · {set.repetitions === null ? 'Repetições não preenchidas' : set.repetitions + ' repetições'}</li>)}</ul></section>)}</div>
-      : loading ? <p role="status">Carregando sessões…</p> : result && (result.results.length === 0 ? <p className="empty-state">Você ainda não concluiu nenhum treino.</p> : <ul className="progress-sessions">{result.results.map(session => <li key={session.id}><div><h4>{session.workout_name}</h4><p className="secondary">{sessionDate(session.ended_at || session.started_at)} · {duration(session.duration_seconds)}</p></div><button type="button" className="button button--secondary" disabled={busy} onClick={() => void show(session.id)}>Ver detalhes<span className="sr-only"> de {session.workout_name}</span></button></li>)}</ul>)}
+    {detail ? <div className="session-history-detail">
+      <button type="button" className="button button--secondary" onClick={() => setDetail(null)}>Voltar às sessões</button>
+      <article className="progress-card">
+        <header className="progress-card-heading">
+          <h4>{detail.workout_name}</h4>
+          <time dateTime={detail.ended_at || detail.started_at}>{sessionDate(detail.ended_at || detail.started_at)}</time>
+        </header>
+        <p className="secondary">{duration(detail.duration_seconds)}</p>
+        {detail.exercises.map(exercise => <section className="progress-card-exercise" key={exercise.id}>
+          <h4>{exercise.position}. {exercise.exercise_name}</h4>
+          <p>{exercise.equipment_label}{exercise.source_exercise === null ? ' · Origem removida' : ''}</p>
+          <HistorySeries sets={exercise.sets} equipment={exercise.equipment} />
+        </section>)}
+      </article>
+      <ShareCompletion sessionId={detail.id} onSessionExpired={onSessionExpired} />
+    </div> : loading ? <p role="status">Carregando sessões…</p> : result && (
+      result.results.length === 0 ? <p className="empty-state">Você ainda não concluiu nenhum treino.</p>
+        : <ul className="progress-sessions">{result.results.map(session => <li key={session.id} className="progress-card">
+          <div><h4>{session.workout_name}</h4>
+            <time dateTime={session.ended_at || session.started_at}>{sessionDate(session.ended_at || session.started_at)}</time>
+            <span className="secondary"> · {duration(session.duration_seconds)}</span>
+          </div>
+          <button type="button" className="button button--secondary" disabled={busy} onClick={() => void show(session.id)}>Ver detalhes<span className="sr-only"> de {session.workout_name}</span></button>
+        </li>)}</ul>
+    )}
     {!detail && result && <Pages result={result} page={page} busy={loading || busy} onPage={setPage} />}
   </section>
 }

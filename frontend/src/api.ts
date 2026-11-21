@@ -224,14 +224,18 @@ export function getSessionHistory(signal: AbortSignal, page = 1) {
 }
 export function deleteWorkout(id: number) { return write<{ detail: string }>('DELETE', `workouts/${id}/`, {}) }
 export type ProgressOrigin = { id: number; name: string; equipment_label: string; is_active: boolean }
-export type ExerciseProgress = { id: number; source_exercise_id: number | null; exercise_name: string; ended_at: string; position: number; sets: { position: number; load_kg: string; repetitions: number }[] }
+export type ExerciseProgress = {
+  id: number; source_exercise_id: number | null; exercise_name: string; ended_at: string; position: number
+  session_id: number; workout_name: string; equipment: string; equipment_label: string
+  sets: { position: number; load_kg: string; repetitions: number }[]
+}
 export function getProgressOrigins(signal: AbortSignal) { return request<{ origins: ProgressOrigin[]; has_removed_origins: boolean }>('workouts/progress/origins/', { signal }) }
 export function getExerciseProgress(origin: string, page: number, signal: AbortSignal) { return request<PageResult<ExerciseProgress>>(`workouts/progress/exercises/?origin=${encodeURIComponent(origin)}&page=${page}`, { signal }) }
 
 export type ProgressWorkout = { id: number; name: string; is_active: boolean }
 type ProgressSeries = Omit<SessionSet, 'id'>
 type WorkoutWeekReference = {
-  exercise_id: number; exercise_name: string; equipment: string; session_id: number
+  exercise_id: number; exercise_name: string; equipment: string; equipment_label: string; session_id: number
   started_at: string; series: ProgressSeries
   improvement: 'load' | 'repetitions' | null; compared_week: string | null
 }
@@ -241,7 +245,7 @@ export type WorkoutProgress = {
     starts_on: string; ends_on: string; is_current: boolean; references: WorkoutWeekReference[]
     sessions: {
       id: number; name: string; started_at: string
-      exercises: { id: number; name: string; position: number; equipment: string; sets: ProgressSeries[] }[]
+      exercises: { id: number; name: string; position: number; equipment: string; equipment_label: string; sets: ProgressSeries[] }[]
     }[]
   }[]
 }

@@ -69,7 +69,7 @@ export default function WorkoutProgressView({ active, version, onSessionExpired 
           {workouts.map(workout => <option key={workout.id} value={workout.id}>{workout.name}{workout.is_active ? '' : ' (arquivada)'}</option>)}
         </select>
       </div>
-      <div className="field"><label htmlFor="weekly-progress-period">Período</label>
+      <div className="field"><label htmlFor="weekly-progress-period">Intervalo de semanas</label>
         <select id="weekly-progress-period" value={weeks} onChange={event => setWeeks(event.target.value === '12' ? '12' : '4')}>
           <option value="4">Últimas 4 semanas</option><option value="12">Últimas 12 semanas</option>
         </select>
@@ -85,17 +85,21 @@ function WeeklyResults({ result }: { result: WorkoutProgress }) {
   return <>
     <p className="field-hint">As semanas começam na segunda, pela data de início do treino. A referência é a primeira série feita do exercício na sessão mais recente da semana em que ele foi realizado.</p>
     <ol className="weekly-progress-list">
-      {result.weeks.map(week => <li key={week.starts_on} className="weekly-progress-week">
-        <h3>{shortDate(week.starts_on)} a {shortDate(week.ends_on)}</h3>
-        {week.is_current && <p className="field-hint">Semana atual</p>}
-        {week.sessions.length === 0 ? <p className="secondary">Sem registro</p> : <>
+      {result.weeks.map(week => {
+        const sessionNumbers = new Map(week.sessions.map((session, index) => [session.id, week.sessions.length - index]))
+        return <li key={week.starts_on} className={`weekly-progress-week${week.sessions.length === 0 ? ' weekly-progress-week--empty' : ''}`}>
+        <header className="weekly-progress-heading">
+          <h3>{shortDate(week.starts_on)} a {shortDate(week.ends_on)}</h3>
+          {week.is_current && <span>Semana atual</span>}
+        </header>
+        {week.sessions.length === 0 ? <p className="weekly-progress-empty">Sem registro</p> : <>
           <p className="secondary">{week.sessions.length === 1 ? '1 sessão concluída' : `${week.sessions.length} sessões concluídas`}</p>
           {week.references.length === 0 && <p className="secondary">Nenhuma série concluída nesta semana.</p>}
           {week.references.length > 0 && <ul className="weekly-progress-references">
             {week.references.map(reference => <li key={reference.exercise_id}>
-              <strong>{reference.exercise_name}</strong>
-              <span>{seriesLabel(reference.series.load_kg, reference.series.repetitions, reference.equipment)}</span>
-              <span className="field-hint">Sessão #{reference.session_id} · {dateTime.format(new Date(reference.started_at))} · Série {reference.series.position}</span>
+              <div><strong>{reference.exercise_name}</strong> <span className="secondary">· {reference.equipment_label}</span></div>
+              <span className="weekly-progress-value">{seriesLabel(reference.series.load_kg, reference.series.repetitions, reference.equipment)}</span>
+              <span className="field-hint">Sessão {sessionNumbers.get(reference.session_id)} · {dateTime.format(new Date(reference.started_at))} · Série {reference.series.position}</span>
               {reference.improvement && reference.compared_week && <span className="weekly-progress-improvement">
                 {reference.improvement === 'load' ? 'Mais carga, mesmas repetições' : 'Mais repetições, mesma carga'} · desde {shortDate(reference.compared_week)}
               </span>}
@@ -105,10 +109,10 @@ function WeeklyResults({ result }: { result: WorkoutProgress }) {
             <summary>Ver sessões e séries</summary>
             {week.sessions.map(session => <section key={session.id} className="weekly-progress-session">
               <h4>{session.name}</h4>
-              <p className="field-hint">Sessão #{session.id} · {dateTime.format(new Date(session.started_at))}</p>
+              <p className="field-hint">Sessão {sessionNumbers.get(session.id)} · {dateTime.format(new Date(session.started_at))}</p>
               <ol>
                 {session.exercises.map(exercise => <li key={exercise.id} value={exercise.position}>
-                  <strong>{exercise.name}</strong>
+                  <strong>{exercise.name}</strong> <span className="secondary">· {exercise.equipment_label}</span>
                   <ul>{exercise.sets.map(series => <li key={series.position}>
                     Série {series.position} · {seriesLabel(series.load_kg, series.repetitions, exercise.equipment)}
                     {!series.completed && ' · Não realizada'}
@@ -118,7 +122,7 @@ function WeeklyResults({ result }: { result: WorkoutProgress }) {
             </section>)}
           </details>
         </>}
-      </li>)}
+      </li>})}
     </ol>
   </>
 }

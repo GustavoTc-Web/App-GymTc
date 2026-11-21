@@ -57,7 +57,7 @@ assert(html.includes('Fichas') && html.includes('Progresso') && html.includes('C
 assert(!html.includes('Sessões concluídas') && !html.includes('Editar nome') && !html.includes('Histórico de treinos'))
 const progress = renderToStaticMarkup(createElement(Progress, { version: 0, onSessionExpired() {} }))
 assert(progress.includes('Por exercício') && progress.includes('Sessões') && progress.includes('Por ficha'))
-assert(progress.includes('Exercício de origem') && progress.includes('hidden=""'))
+assert(progress.includes('<label for="progress-origin">Exercício</label>') && progress.includes('hidden=""'))
 const editor = await readFile(resolve(root, 'src/WorkoutEditor.tsx'), 'utf8')
 assert(editor.includes('beforeunload') && editor.includes('Descartar as alterações'))
 const training = await readFile(resolve(root, 'src/Training.tsx'), 'utf8')
