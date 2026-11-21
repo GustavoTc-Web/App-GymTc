@@ -16,6 +16,8 @@ O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envi
 
 ## Fichas e progresso
 
+No editor, cada exercício mostra sua meta resumida. Use **Ajustar meta** para abrir séries e repetições. Para compilar e testar o app Android na rede Wi-Fi, siga o [guia do APK de desenvolvimento](docs/android-development.md).
+
 Meus treinos separa Fichas de Progresso. Lista resumida, detalhes/editor próprios, retomada por Continuar treino e exclusão confirmada apenas do planejamento, bloqueada durante sessão em andamento. Progresso consulta séries realizadas por ID de origem e sessões paginadas; histórico, Último treino, grupos e cargas permanecem. GET `/api/workouts/sessions/` agora retorna `{count, next, previous, results}`. Veja [regras e roteiro de teste](docs/experience-reorganization.md#entrega-2--fichas-e-progresso).
 
 ## Grupos privados

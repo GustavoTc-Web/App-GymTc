@@ -1,0 +1,11 @@
+# Opt-in: publica apenas o Vite no IP Wi-Fi indicado. A API fica atrás do proxy /api.
+services:
+  backend:
+    environment:
+      DJANGO_DEBUG: "true"
+      DJANGO_ALLOW_PENDING_DEMONSTRATIONS: "false"
+      APP_PUBLIC_ORIGIN: http://${IRON_BOOK_WIFI_IP:?Defina o IPv4 Wi-Fi do notebook}:5173
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://${IRON_BOOK_WIFI_IP:?Defina o IPv4 Wi-Fi do notebook}:5173
+  frontend:
+    ports:
+      - "${IRON_BOOK_WIFI_IP:?Defina o IPv4 Wi-Fi do notebook}:5173:5173"
