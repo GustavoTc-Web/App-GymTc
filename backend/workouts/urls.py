@@ -3,9 +3,12 @@ from django.urls import path
 from .views import WorkoutDetailView, WorkoutListView
 from .session_views import CurrentSessionView, LastPerformanceView, SessionDetailView, SessionListView
 from .progress_views import ExerciseProgressView, ProgressOriginsView
+from .workout_progress import ProgressWorkoutsView, WorkoutProgressView
 
 app_name = "workouts"
 urlpatterns = [
+    path("progress/workouts/", ProgressWorkoutsView.as_view(), name="progress-workouts"),
+    path("progress/workouts/<int:pk>/", WorkoutProgressView.as_view(), name="workout-progress"),
     path("progress/origins/", ProgressOriginsView.as_view(), name="progress-origins"),
     path("progress/exercises/", ExerciseProgressView.as_view(), name="exercise-progress"),
     path("sessions/", SessionListView.as_view(), name="sessions"),

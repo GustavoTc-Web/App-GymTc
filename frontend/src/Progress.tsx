@@ -3,17 +3,23 @@ import { ApiError, getExerciseProgress, getProgressOrigins, getSessionHistory, g
 import type { ExerciseProgress, PageResult, ProgressOrigin, SessionSummary, WorkoutSession } from './api'
 import { duration, sessionDate } from './SessionRunner'
 import ShareCompletion from './ShareCompletion'
+import WorkoutProgress from './WorkoutProgress'
 
 type Props = { version: number; onSessionExpired: () => void }
 function errorText(error: unknown) { return error instanceof ApiError ? error.message : 'Não foi possível carregar o progresso. Verifique a conexão e tente novamente.' }
 function kg(value: string) { return Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' kg' }
 
-export default function Progress(props: Props) {
-  const [view, setView] = useState<'exercise' | 'sessions'>('exercise')
+export default function Progress({ active = true, ...props }: Props & { active?: boolean }) {
+  const [view, setView] = useState<'exercise' | 'workout' | 'sessions'>('exercise')
   return <section className="progress-page" aria-labelledby="progress-title"><h2 id="progress-title">Progresso</h2>
-    <nav className="section-tabs" aria-label="Consultar progresso"><button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button><button type="button" className="button button--secondary" aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessões</button></nav>
+    <nav className="section-tabs" aria-label="Consultar progresso">
+      <button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button>
+      <button type="button" className="button button--secondary" aria-pressed={view === 'workout'} onClick={() => setView('workout')}>Por ficha</button>
+      <button type="button" className="button button--secondary" aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessões</button>
+    </nav>
     <div hidden={view !== 'exercise'}><ExerciseHistory {...props} /></div>
     <div hidden={view !== 'sessions'}><SessionHistory {...props} /></div>
+    {view === 'workout' && <WorkoutProgress {...props} active={active} />}
   </section>
 }
 

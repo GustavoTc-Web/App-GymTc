@@ -227,6 +227,30 @@ export type ProgressOrigin = { id: number; name: string; equipment_label: string
 export type ExerciseProgress = { id: number; source_exercise_id: number | null; exercise_name: string; ended_at: string; position: number; sets: { position: number; load_kg: string; repetitions: number }[] }
 export function getProgressOrigins(signal: AbortSignal) { return request<{ origins: ProgressOrigin[]; has_removed_origins: boolean }>('workouts/progress/origins/', { signal }) }
 export function getExerciseProgress(origin: string, page: number, signal: AbortSignal) { return request<PageResult<ExerciseProgress>>(`workouts/progress/exercises/?origin=${encodeURIComponent(origin)}&page=${page}`, { signal }) }
+
+export type ProgressWorkout = { id: number; name: string; is_active: boolean }
+type ProgressSeries = Omit<SessionSet, 'id'>
+type WorkoutWeekReference = {
+  exercise_id: number; exercise_name: string; equipment: string; session_id: number
+  started_at: string; series: ProgressSeries
+  improvement: 'load' | 'repetitions' | null; compared_week: string | null
+}
+export type WorkoutProgress = {
+  time_zone: string
+  weeks: {
+    starts_on: string; ends_on: string; is_current: boolean; references: WorkoutWeekReference[]
+    sessions: {
+      id: number; name: string; started_at: string
+      exercises: { id: number; name: string; position: number; equipment: string; sets: ProgressSeries[] }[]
+    }[]
+  }[]
+}
+export function getProgressWorkouts(signal: AbortSignal) {
+  return request<{ workouts: ProgressWorkout[] }>('workouts/progress/workouts/', { signal })
+}
+export function getWorkoutProgress(id: number, weeks: '4' | '12', signal: AbortSignal) {
+  return request<WorkoutProgress>(`workouts/progress/workouts/${id}/?weeks=${weeks}`, { signal })
+}
 export function getWorkoutSession(id: number) {
   return request<WorkoutSession>(`workouts/sessions/${id}/`)
 }

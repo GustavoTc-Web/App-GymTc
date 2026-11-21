@@ -77,6 +77,6 @@ export default function Training({ disabled, onSessionExpired }: Props) {
       }} /></div>}
       <div hidden={current !== null && running}><Workouts disabled={disabled} onSessionExpired={onSessionExpired} onStart={start} startDisabled={loading || !!error || current !== null} onResume={resume} /></div>
     </div>
-    {progressOpened && <div hidden={area !== 'progresso'}><Progress version={historyVersion} onSessionExpired={onSessionExpired} /></div>}
+    {progressOpened && <div hidden={area !== 'progresso'}><Progress active={area === 'progresso'} version={historyVersion} onSessionExpired={onSessionExpired} /></div>}
   </div>
 }
