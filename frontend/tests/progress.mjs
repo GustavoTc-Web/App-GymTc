@@ -37,7 +37,9 @@ async function compile(name) {
   let { code } = await transformWithOxc(await readFile(resolve(root, `src/${name}.tsx`), 'utf8'), `${name}.tsx`, { jsx: { runtime: 'automatic' } })
   for (const match of [...code.matchAll(/from ["']([^"']+)["']/g)]) {
     const dependency = match[1]
-    const url = dependency === './api' ? pathToFileURL(resolve(root, 'src/api.ts')).href : dependency.startsWith('./') ? await compile(dependency.slice(2)) : pathToFileURL(require.resolve(dependency)).href
+    const url = ['./api', './newRequestKey'].includes(dependency)
+      ? pathToFileURL(resolve(root, `src/${dependency.slice(2)}.ts`)).href
+      : dependency.startsWith('./') ? await compile(dependency.slice(2)) : pathToFileURL(require.resolve(dependency)).href
     code = code.replace(match[0], `from ${JSON.stringify(url)}`)
   }
   const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
