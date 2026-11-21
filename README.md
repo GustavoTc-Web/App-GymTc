@@ -132,7 +132,7 @@ O login inválido retorna `401` com a mesma mensagem para e-mail desconhecido, s
 
 Há limitação básica por IP: **10 tentativas de login/minuto** e **5 de cadastro/hora**, incluindo envios inválidos. O retorno é `429` com `Retry-After`. Usa o cache local em memória de cada processo; reinícios, múltiplos workers e concorrência limitam sua eficácia. Não é proteção suficiente contra ataques. Não se confia em `X-Forwarded-For` (`NUM_PROXIES=0`); atrás do Vite, clientes compartilham o IP do proxy e também a cota. Antes da abertura pública, serão necessários limites na infraestrutura, identificação confiável do IP e armazenamento compartilhado apropriado.
 
-Recuperação de senha por link foi implementada; no Compose usa console, sem envio real. Transporte de e-mail, verificação de e-mail e proteção contra abuso **continuam pendentes antes da abertura pública**. Fichas, sessões realizadas, cargas por série, histórico simples e grupos privados estão disponíveis. Metas, gráficos e desafios continuam pendentes.
+A recuperação de senha usa o console por padrão no Compose. Para enviar a uma caixa real, configure o provedor, as credenciais no `.env` e a origem do frontend que abrirá o link. Verificação de e-mail e proteção contra abuso continuam pendentes antes da abertura pública. Fichas, sessões realizadas, cargas por série, histórico simples e grupos privados estão disponíveis. Metas, gráficos e desafios continuam pendentes. [Configuração SMTP](docs/experience-reorganization.md#envio-por-smtp)
 
 Veja o [roteiro no navegador e no Insomnia](docs/auth-testing.md), com exemplos de JSON, cookies, CSRF e o caminho do nome entre formulário, API e banco.
 

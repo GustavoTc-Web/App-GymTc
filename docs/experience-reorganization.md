@@ -72,7 +72,22 @@ DJANGO_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 DJANGO_DEFAULT_FROM_EMAIL=GymTC <no-reply@localhost>
 ```
 
-Em outro ambiente, configurar `DJANGO_EMAIL_BACKEND`, `DJANGO_DEFAULT_FROM_EMAIL` e, para SMTP, `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_PASSWORD` e `DJANGO_EMAIL_USE_TLS` no processo do backend. O Compose atual é exclusivamente local e não publica esses parâmetros SMTP. Não colocar credenciais em variáveis VITE ou no Git. HTTPS/origens/cookies seguros continuam obrigatórios em produção.
+### Envio por SMTP
+
+O Compose usa console por padrão. Para testar com uma caixa real, configure um provedor SMTP e preencha o `.env` na raiz com os dados dele. Mantenha as credenciais nesse arquivo ignorado pelo Git. O Compose repassa essas variáveis apenas ao backend.
+
+| Variável | Valor esperado |
+| --- | --- |
+| `DJANGO_EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` para enviar; `django.core.mail.backends.console.EmailBackend` para capturar no console |
+| `DJANGO_EMAIL_HOST` | Servidor do provedor, como `smtp.example.test` |
+| `DJANGO_EMAIL_PORT` | Porta do provedor, geralmente 587 para STARTTLS ou 465 para SSL implícito |
+| `DJANGO_EMAIL_USE_TLS` | `true` para STARTTLS; `false` para SSL implícito |
+| `DJANGO_EMAIL_USE_SSL` | `true` para SSL implícito; `false` para STARTTLS. Só uma opção de criptografia pode estar ativa |
+| `DJANGO_EMAIL_HOST_USER` e `DJANGO_EMAIL_HOST_PASSWORD` | Conta SMTP e senha de aplicativo ou credencial fornecida pelo provedor |
+| `DJANGO_DEFAULT_FROM_EMAIL` | Remetente autorizado pelo provedor, como `"Iron Book <conta@example.test>"` |
+| `APP_PUBLIC_ORIGIN` | Origem do frontend que o destinatário consegue abrir, incluindo porta se necessária |
+
+Recrie o backend com `docker compose up -d backend` após salvar o `.env`. Se estiver usando o ambiente Android, use `docker compose -f compose.yaml -f compose.android-dev.yaml up -d backend` com `IRON_BOOK_WIFI_IP` definido. A configuração Android monta a origem Wi-Fi a partir desse IP. Para teste no celular, confirme que ele consegue abrir o endereço do frontend na mesma rede antes de pedir a recuperação. `localhost` aponta para o próprio dispositivo. Fora do desenvolvimento, use a origem HTTPS pública. A entrega em uma caixa real depende de configurar o provedor e o remetente.
 
 ### Roteiro manual da entrega 1
 

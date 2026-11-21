@@ -154,6 +154,26 @@ class ProfileSecurityTests(TestCase):
             self.assertEqual(self.write("password-reset", {"email": user.email}, client=self.client_for()).status_code, 200)
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_captured_email_link_uses_frontend_origin_and_can_be_used_once(self):
+        origin = "http://192.0.2.20:5173"
+        sender = "Iron Book <recovery@example.test>"
+        anonymous = self.client_for()
+        with override_settings(APP_PUBLIC_ORIGIN=origin, DEFAULT_FROM_EMAIL=sender):
+            response = self.write("password-reset", {"email": self.user.email}, client=anonymous)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.from_email, sender)
+        self.assertEqual(email.to, [self.user.email])
+        link = re.search(re.escape(origin) + r"/#/redefinir-senha/([^/\s]+)/([^\s]+)", email.body)
+        self.assertIsNotNone(link)
+        self.assertNotIn(link[2], str(response.data))
+        password = "Nova_forte_8452!"
+        payload = {"uid": link[1], "token": link[2], "new_password": password, "new_password_confirmation": password}
+        self.assertEqual(self.write("password-confirm", payload, client=anonymous).status_code, 200)
+        self.assertEqual(self.write("password-confirm", payload, client=anonymous).status_code, 400)
+        self.assertTrue(User.objects.get(pk=self.user.pk).check_password(password))
+
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
     def test_console_backend_provides_real_local_reset_link_without_network(self):
         from io import StringIO
