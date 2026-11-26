@@ -280,10 +280,14 @@ export function getExerciseDemonstration(id: number, signal: AbortSignal) {
 }
 
 export type FriendGroup = { id: number; name: string; description: string; is_responsible: boolean }
-export type GroupMember = { id: number; display_name: string; is_responsible: boolean }
+export type GroupMember = { id: number; display_name: string; is_responsible: boolean; photo_url?: string | null }
 export type GroupDetail = FriendGroup & { members: GroupMember[] }
 export type GroupInvite = { id: number; created_at: string; expires_at: string; status: 'active' | 'expired' | 'revoked' }
-export type GroupActivity = { id: number; display_name: string; completed_at: string; is_own: boolean }
+export type GroupActivity = {
+  id: number; display_name: string; completed_at: string | null; is_own: boolean
+  author_photo_url?: string | null; published_at?: string; photo_url?: string | null
+  caption?: string; workout_linked?: boolean
+}
 export type ActivityPage = { count: number; next: string | null; previous: string | null; results: GroupActivity[] }
 export type InvitationPreview = { name: string; expires_at: string; is_member: boolean }
 export function getGroups(signal?: AbortSignal) { return request<FriendGroup[]>('groups/', { signal }) }

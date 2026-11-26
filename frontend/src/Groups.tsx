@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { acceptInvitation, ApiError, closeGroup, createGroup, createGroupInvite, editGroup, getGroup, getGroupActivity, getGroupInvites, getGroups, isSessionExpired, leaveGroup, previewInvitation, removeGroupMember, removeGroupShare, revokeGroupInvite } from './api'
+import { acceptInvitation, ApiError, closeGroup, createGroup, createGroupInvite, editGroup, getGroup, getGroupActivity, getGroupInvites, getGroups, getSessionHistory, isSessionExpired, leaveGroup, previewInvitation, removeGroupMember, removeGroupShare, revokeGroupInvite, shareCompletion } from './api'
 import type { ActivityPage, FriendGroup, GroupDetail, GroupInvite, InvitationPreview } from './api'
+import GroupCheckIn from './GroupCheckIn'
+import GroupFeed, { GroupAvatar } from './GroupFeed'
+import GroupRanking from './GroupRanking'
+import type { GroupPreview } from './groupTypes'
 
 type Props = { onSessionExpired: () => void }
 export function groupError(failure: unknown) {
@@ -10,7 +14,7 @@ export function groupError(failure: unknown) {
 }
 function date(value: string) { return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }
 
-export default function Groups({ onSessionExpired, initialId }: Props & { initialId: number | null }) {
+export default function Groups({ onSessionExpired, initialId, demo }: Props & { initialId: number | null; demo?: GroupPreview }) {
   const [groups, setGroups] = useState<FriendGroup[]>([])
   const [selected, setSelected] = useState<number | null>(initialId)
   const [creating, setCreating] = useState(false)
@@ -31,13 +35,13 @@ export default function Groups({ onSessionExpired, initialId }: Props & { initia
     const controller = new AbortController()
     let active = true
     setLoading(true); setError('')
-    void getGroups(controller.signal).then(result => { if (active) setGroups(result) }).catch(failure => {
+    void (demo ? demo.groups() : getGroups(controller.signal)).then(result => { if (active) setGroups(result) }).catch(failure => {
       if (!active) return
       if (isSessionExpired(failure)) onSessionExpired()
       else setError(groupError(failure))
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false; controller.abort() }
-  }, [selected, version, onSessionExpired])
+  }, [demo, selected, version, onSessionExpired])
 
   async function create(event: FormEvent) {
     event.preventDefault()
@@ -51,7 +55,7 @@ export default function Groups({ onSessionExpired, initialId }: Props & { initia
     } finally { pending.current = false; if (mounted.current) setBusy(false) }
   }
 
-  if (selected !== null) return <GroupDetails key={selected} id={selected} initialNotice={notice} onSessionExpired={onSessionExpired} onBack={message => { setSelected(null); setNotice(message || '') }} />
+  if (selected !== null) return <GroupDetails key={selected} id={selected} demo={demo} initialNotice={notice} onSessionExpired={onSessionExpired} onBack={message => { setSelected(null); setNotice(message || '') }} />
 
   if (creating) return <section className="groups-page group-form-page" aria-labelledby="groups-title">
     <h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Criar grupo</h1>
@@ -65,12 +69,15 @@ export default function Groups({ onSessionExpired, initialId }: Props & { initia
   </section>
 
   return <section aria-labelledby="groups-title" className="groups-page">
-    <div className="groups-toolbar"><h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Grupos</h1><button type="button" className="button button--primary" onClick={() => { setCreating(true); setError(''); setNotice('') }}>Criar grupo</button></div>
+    <div className="groups-toolbar"><h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Grupos</h1>{!demo && <button type="button" className="button button--primary" onClick={() => { setCreating(true); setError(''); setNotice('') }}>Criar grupo</button>}</div>
     {notice && <p role="status" className="notice notice--success">{notice}</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" onClick={() => setVersion(value => value + 1)}>Tentar novamente</button></div>}
-    {loading ? <p role="status">Carregando grupos…</p> : !error && (groups.length === 0 ? <p className="empty-state">Você ainda não participa de grupos. Crie um ou aceite um convite recebido.</p> : <ul className="group-cards">{groups.map(group => <li key={group.id}>
-      <div><h2>{group.name}</h2>{group.description && <p className="group-list-description">{group.description}</p>}{group.is_responsible && <p className="secondary">Responsável</p>}</div>
-      <button type="button" className="button button--secondary" onClick={() => { setSelected(group.id); setNotice('') }}>Abrir grupo<span className="sr-only"> {group.name}</span></button>
+    {loading ? <p role="status">Carregando grupos…</p> : !error && (groups.length === 0 ? <p className="empty-state">Você ainda não participa de grupos. Crie um ou aceite um convite recebido.</p> : <ul className="group-directory">{groups.map(group => <li key={group.id}>
+      <button type="button" className="group-entry" aria-label={`Abrir grupo ${group.name}`} onClick={() => { setSelected(group.id); setNotice('') }}>
+        <GroupAvatar name={group.name} color={group.name.length} />
+        <span className="group-entry-content"><strong>{group.name}</strong>{group.description && <span>{group.description}</span>}{group.is_responsible && <small>Responsável</small>}</span>
+        <span className="group-entry-arrow" aria-hidden="true">›</span>
+      </button>
     </li>)}</ul>)}
   </section>
 }
@@ -84,9 +91,10 @@ function GroupFields({ name, description, setName, setDescription, prefix }: {
   </>
 }
 
-function GroupDetails({ id, initialNotice, onSessionExpired, onBack }: Props & { id: number; initialNotice: string; onBack: (message?: string) => void }) {
+function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Props & { id: number; demo?: GroupPreview; initialNotice: string; onBack: (message?: string) => void }) {
   const [group, setGroup] = useState<GroupDetail | null>(null)
-  const [tab, setTab] = useState<'activities' | 'members' | 'settings'>('activities')
+  const [tab, setTab] = useState<'activities' | 'ranking' | 'members' | 'settings'>('activities')
+  const [composing, setComposing] = useState(false)
   const [activity, setActivity] = useState<ActivityPage | null>(null)
   const [invites, setInvites] = useState<GroupInvite[]>([])
   const [newInvite, setNewInvite] = useState<(GroupInvite & { url: string }) | null>(null)
@@ -103,8 +111,13 @@ function GroupDetails({ id, initialNotice, onSessionExpired, onBack }: Props & {
   const pending = useRef(false)
   const mounted = useRef(true)
   const title = useRef<HTMLHeadingElement>(null)
+  const checkInButton = useRef<HTMLButtonElement>(null)
   const inviteField = useRef<HTMLInputElement>(null)
   const dirty = editing && group !== null && (name !== group.name || description !== group.description)
+  const describeError = useCallback((failure: unknown) => {
+    if (isSessionExpired(failure)) onSessionExpired()
+    return groupError(failure)
+  }, [onSessionExpired])
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { title.current?.focus() }, [group?.id, editing])
   useEffect(() => {
@@ -118,9 +131,9 @@ function GroupDetails({ id, initialNotice, onSessionExpired, onBack }: Props & {
     const controller = new AbortController()
     setLoading(true); setLoadError('')
     void (async () => {
-      const detail = await getGroup(id, controller.signal)
-      const feed = tab === 'activities' ? await getGroupActivity(id, page, controller.signal) : null
-      const links = tab === 'settings' && detail.is_responsible ? await getGroupInvites(id, controller.signal) : null
+      const detail = await (demo ? demo.group(id) : getGroup(id, controller.signal))
+      const feed = tab === 'activities' ? await (demo ? demo.feed(id, page) : getGroupActivity(id, page, controller.signal)) : null
+      const links = !demo && tab === 'settings' && detail.is_responsible ? await getGroupInvites(id, controller.signal) : null
       if (active) { setGroup(detail); if (feed) setActivity(feed); if (links) setInvites(links) }
     })().catch(failure => {
       if (!active) return
@@ -129,7 +142,7 @@ function GroupDetails({ id, initialNotice, onSessionExpired, onBack }: Props & {
       else { setLoadError(groupError(failure)); if (failure instanceof ApiError && failure.status === 404) setGroup(null) }
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false; controller.abort() }
-  }, [id, tab, page, version, onSessionExpired])
+  }, [demo, id, tab, page, version, onSessionExpired])
 
   async function act(operation: () => Promise<unknown>, message: string, exit = false) {
     if (pending.current) return
@@ -151,6 +164,15 @@ function GroupDetails({ id, initialNotice, onSessionExpired, onBack }: Props & {
   function cancelEdit() {
     if (!dirty || window.confirm('Descartar as alterações do grupo?')) { setEditing(false); setError('') }
   }
+  function selectTab(value: typeof tab) {
+    setTab(value)
+    setError('')
+    setNotice('')
+  }
+  function closeComposer() {
+    setComposing(false)
+    requestAnimationFrame(() => checkInButton.current?.focus())
+  }
   const unavailable = busy || loading
   const activeInvites = invites.filter(invite => invite.status === 'active')
   const pastInvites = invites.filter(invite => invite.status !== 'active')
@@ -167,26 +189,53 @@ function GroupDetails({ id, initialNotice, onSessionExpired, onBack }: Props & {
     </fieldset></form>
   </section>
 
-  return <section className="groups-page group-detail" aria-labelledby="group-detail-title" aria-busy={unavailable}>
-    <button type="button" className="button button--secondary" disabled={busy} onClick={() => onBack()}>Voltar aos grupos</button>
-    <header className="group-primary-header"><h1 id="group-detail-title" ref={title} tabIndex={-1} className="page-title">{group?.name || 'Grupo'}</h1>{group?.description && <p className="group-description">{group.description}</p>}</header>
-    {group && <nav className="section-tabs" aria-label="Áreas do grupo">{([['activities', 'Atividades'], ['members', 'Membros'], ['settings', 'Configurações']] as const).map(([value, label]) => <button key={value} type="button" className="button button--secondary" disabled={busy} aria-pressed={tab === value} onClick={() => { setTab(value); setError(''); setNotice('') }}>{label}</button>)}</nav>}
+  return <section className="groups-page group-detail group-hub" aria-labelledby="group-detail-title" aria-busy={unavailable}>
+    <div className="group-hub-top">
+      <button type="button" className="group-text-button" disabled={busy || composing} onClick={() => onBack()}><span aria-hidden="true">‹</span> Voltar aos grupos</button>
+      {group && !demo && <button type="button" className="group-text-button" disabled={busy || composing} aria-pressed={tab === 'settings'} onClick={() => selectTab(tab === 'settings' ? 'activities' : 'settings')}>Configurações</button>}
+    </div>
+    <header className="group-hub-header">
+      <div className="group-hub-intro">
+        {group && <GroupAvatar name={group.name} color={group.name.length} />}
+        <div><h1 id="group-detail-title" ref={title} tabIndex={-1} className="page-title">{group?.name || 'Grupo'}</h1>
+          {group?.description && <p className="group-hub-description">{group.description}</p>}
+          {group && <p className="group-hub-count">{group.members.length} {group.members.length === 1 ? 'membro' : 'membros'}</p>}
+        </div>
+      </div>
+      {group && !composing && <button ref={checkInButton} type="button" className="button button--primary group-checkin-trigger" disabled={unavailable} onClick={() => { selectTab('activities'); setComposing(true) }}><span aria-hidden="true">＋</span> Fazer check-in</button>}
+    </header>
+    {group && !composing && <nav className="group-hub-tabs" aria-label="Áreas do grupo">{([['activities', 'Feed'], ['ranking', 'Classificação'], ['members', 'Membros']] as const).map(([value, label]) => <button key={value} type="button" className="button" disabled={busy} aria-pressed={tab === value} onClick={() => selectTab(value)}>{label}</button>)}</nav>}
     {loading && <p role="status">Carregando grupo…</p>}
     {(error || loadError) && <div role="alert"><p className="notice notice--error">{error || loadError}</p><button type="button" className="button button--secondary" disabled={unavailable} onClick={() => setVersion(value => value + 1)}>Tentar novamente</button></div>}
     {notice && <p className="notice notice--success" role="status">{notice}</p>}
-    {group && !loading && !loadError && <>
-      {tab === 'activities' && <section aria-labelledby="activity-title"><h2 id="activity-title">Atividades</h2><p className="secondary">Somente conclusões compartilhadas por escolha de cada pessoa.</p>
-        {activity && (activity.results.length === 0 ? <p className="empty-state">Nenhuma conclusão compartilhada neste grupo.</p> : <ul className="group-activities">{activity.results.map(item => <li key={item.id}>
-          <span><strong>{item.display_name}</strong> concluiu um treino em <time dateTime={item.completed_at}>{date(item.completed_at)}</time>.</span>
-          {item.is_own && <button type="button" className="button button--secondary group-danger-button" disabled={unavailable} onClick={() => {
-            if (window.confirm('Remover seu compartilhamento deste grupo? Seu treino pessoal será preservado.')) void act(async () => { await removeGroupShare(id, item.id); if (mounted.current) setPage(1) }, 'Compartilhamento removido.')
-          }}>Remover compartilhamento</button>}
-        </li>)}</ul>)}
-        {activity && <div className="group-actions" aria-label="Paginação das atividades"><button type="button" className="button button--secondary" disabled={!activity.previous || unavailable} onClick={() => setPage(value => value - 1)}>Anterior</button><span role="status">Página {page} · {activity.count} atividade(s)</span><button type="button" className="button button--secondary" disabled={!activity.next || unavailable} onClick={() => setPage(value => value + 1)}>Próxima</button></div>}
-      </section>}
+    {group && composing && <GroupCheckIn groupName={group.name} acceptsPhoto={!!demo} sessions={demo?.sessions ?? getSessionHistory} describeError={describeError}
+      onCancel={closeComposer} onPublish={draft => {
+        if (demo) return demo.publish(id, draft)
+        if (draft.sessionId === null || draft.photo || draft.caption) {
+          return Promise.reject(new ApiError(400, { detail: 'Selecione um treino concluído para publicar.' }))
+        }
+        return shareCompletion(id, draft.sessionId)
+      }}
+      onPublished={() => {
+        closeComposer()
+        setNotice(demo ? 'Check-in adicionado à prévia local.' : 'Check-in publicado no grupo.')
+        setPage(1)
+        setVersion(value => value + 1)
+      }} />}
+    {group && !composing && !loading && !loadError && <>
+      {tab === 'activities' && activity && <GroupFeed activity={activity} page={page} busy={unavailable} onPage={setPage} onRemove={activityId => {
+        if (window.confirm('Remover esta publicação? Seu treino pessoal será preservado.')) {
+          void act(async () => {
+            if (demo) await demo.remove(id, activityId)
+            else await removeGroupShare(id, activityId)
+            if (mounted.current) setPage(1)
+          }, demo ? 'Publicação removida da prévia.' : 'Publicação removida.')
+        }
+      }} />}
+      {tab === 'ranking' && <GroupRanking groupId={id} load={demo?.ranking} version={version} describeError={describeError} />}
 
-      {tab === 'members' && <section aria-labelledby="members-title"><h2 id="members-title">Membros</h2><ul className="group-members">{group.members.map(member => <li key={member.id}><span>{member.display_name}{member.is_responsible ? ' · Responsável' : ''}</span>
-        {group.is_responsible && !member.is_responsible && <button type="button" className="button button--secondary group-danger-button" disabled={unavailable} onClick={() => {
+      {tab === 'members' && <section aria-labelledby="members-title"><h2 id="members-title">Membros</h2><ul className="group-members group-hub-members">{group.members.map(member => <li key={member.id}><span className="group-member-name"><GroupAvatar name={member.display_name} photo={member.photo_url} color={member.display_name.length} /><span>{member.display_name}{member.is_responsible && <small>Responsável</small>}</span></span>
+        {!demo && group.is_responsible && !member.is_responsible && <button type="button" className="button button--secondary group-danger-button" disabled={unavailable} onClick={() => {
           if (window.confirm('Remover ' + member.display_name + '? A pessoa perderá acesso e seus compartilhamentos serão retirados. Treinos pessoais serão preservados. Revogue convites ativos se não desejar nova entrada.')) void act(() => removeGroupMember(id, member.id), 'Membro removido.')
         }}>Remover<span className="sr-only"> {member.display_name}</span></button>}
       </li>)}</ul></section>}
