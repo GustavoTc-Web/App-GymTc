@@ -100,12 +100,12 @@ export function Profile({ user, onSaved, onSessionExpired }: Props) {
 export function Security({ onSessionExpired }: { onSessionExpired: () => void }) {
   return <PasswordScreen mode="change" onSessionExpired={onSessionExpired} />
 }
-export function PasswordRecovery({ uid, token, onReset }: { uid?: string; token?: string; onReset: (message: string) => void }) {
-  return <PasswordScreen key={`${uid || ''}/${token || ''}`} mode={uid && token ? 'confirm' : 'request'} uid={uid} token={token} onReset={onReset} />
+export function PasswordRecovery({ uid, token, onReset, loginHref }: { uid?: string; token?: string; onReset: (message: string) => void; loginHref?: string }) {
+  return <PasswordScreen key={`${uid || ''}/${token || ''}`} mode={uid && token ? 'confirm' : 'request'} uid={uid} token={token} onReset={onReset} loginHref={loginHref} />
 }
 
-function PasswordScreen({ mode, uid = '', token = '', onReset, onSessionExpired }: {
-  mode: 'change' | 'request' | 'confirm'; uid?: string; token?: string; onReset?: (message: string) => void; onSessionExpired?: () => void
+function PasswordScreen({ mode, uid = '', token = '', onReset, onSessionExpired, loginHref = '#/login' }: {
+  mode: 'change' | 'request' | 'confirm'; uid?: string; token?: string; onReset?: (message: string) => void; onSessionExpired?: () => void; loginHref?: string
 }) {
   const [email, setEmail] = useState('')
   const [current, setCurrent] = useState('')
@@ -143,6 +143,6 @@ function PasswordScreen({ mode, uid = '', token = '', onReset, onSessionExpired 
       <button className="button button--primary" type="submit">{busy ? 'Aguarde…' : mode === 'request' ? 'Solicitar link de redefinição' : mode === 'change' ? 'Alterar senha' : 'Salvar nova senha'}</button>
     </fieldset></form>
     {error && <p role="alert" className="notice notice--error">{error}</p>}{notice && <p role="status" className="notice notice--success">{notice}</p>}
-    {mode === 'change' ? <p className="secondary">A troca mantém esta sessão e exige novo login nas demais.</p> : <a href="#/login">Voltar para entrar</a>}
+    {mode === 'change' ? <p className="secondary">A troca mantém esta sessão e exige novo login nas demais.</p> : <a href={loginHref}>Voltar para entrar</a>}
   </section>
 }

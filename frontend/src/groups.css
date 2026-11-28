@@ -1,4 +1,5 @@
 .group-directory, .group-feed-list, .group-ranking-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.groups-toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .group-directory { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
 .group-entry {
   background: #172438;

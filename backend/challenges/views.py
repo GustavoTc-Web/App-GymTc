@@ -270,13 +270,19 @@ class InviteRevokeView(GroupAPIView):
 def invitation(data, *, lock=False):
     token = validated(InviteInput, data)["token"]
     digest = hashlib.sha256(token.encode()).hexdigest()
-    invite = get_object_or_404(GroupInvite, token_hash=digest)
+    invite = GroupInvite.objects.filter(token_hash=digest).first()
+    if not invite:
+        raise NotFound("Convite não encontrado. Confira o link ou peça outro ao responsável.")
     groups = PrivateGroup.objects.select_for_update() if lock else PrivateGroup.objects
-    group = get_object_or_404(groups, pk=invite.group_id, closed_at__isnull=True)
+    group = groups.filter(pk=invite.group_id, closed_at__isnull=True).first()
+    if not group:
+        raise NotFound("Este grupo foi encerrado.")
     # O responsável também usa o lock do grupo para revogar/encerrar.
     invite.refresh_from_db()
-    if invite.revoked_at or invite.expires_at <= timezone.now():
-        raise NotFound("Convite indisponível ou expirado. Peça um novo convite ao responsável.")
+    if invite.revoked_at:
+        raise NotFound("Este convite foi revogado. Peça um novo link ao responsável.")
+    if invite.expires_at <= timezone.now():
+        raise NotFound("Este convite expirou. Peça um novo link ao responsável.")
     return group, invite
 
 

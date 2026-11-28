@@ -6,6 +6,7 @@ import GroupCheckIn from './GroupCheckIn'
 import GroupFeed, { GroupAvatar } from './GroupFeed'
 import GroupRanking from './GroupRanking'
 import type { GroupPreview } from './groupTypes'
+import { tokenFromInviteLink } from './inviteLink'
 
 type Props = { onSessionExpired: () => void }
 export function groupError(failure: unknown) {
@@ -14,10 +15,13 @@ export function groupError(failure: unknown) {
 }
 function date(value: string) { return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }
 
-export default function Groups({ onSessionExpired, initialId, demo }: Props & { initialId: number | null; demo?: GroupPreview }) {
+export default function Groups({ onSessionExpired, initialId, demo, onInvite }: Props & { initialId: number | null; demo?: GroupPreview; onInvite?: (token: string) => void }) {
   const [groups, setGroups] = useState<FriendGroup[]>([])
   const [selected, setSelected] = useState<number | null>(initialId)
   const [creating, setCreating] = useState(false)
+  const [entering, setEntering] = useState(false)
+  const [inviteLink, setInviteLink] = useState('')
+  const [inviteError, setInviteError] = useState('')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [loading, setLoading] = useState(true)
@@ -29,7 +33,7 @@ export default function Groups({ onSessionExpired, initialId, demo }: Props & { 
   const mounted = useRef(true)
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-  useEffect(() => { title.current?.focus() }, [selected, creating])
+  useEffect(() => { title.current?.focus() }, [selected, creating, entering])
   useEffect(() => {
     if (selected !== null) return
     const controller = new AbortController()
@@ -57,6 +61,25 @@ export default function Groups({ onSessionExpired, initialId, demo }: Props & { 
 
   if (selected !== null) return <GroupDetails key={selected} id={selected} demo={demo} initialNotice={notice} onSessionExpired={onSessionExpired} onBack={message => { setSelected(null); setNotice(message || '') }} />
 
+  if (entering) return <section className="groups-page group-form-page" aria-labelledby="groups-title">
+    <h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Entrar com convite</h1>
+    <form className="group-form" onSubmit={event => {
+      event.preventDefault()
+      const token = tokenFromInviteLink(inviteLink)
+      if (token) onInvite?.(token)
+      else setInviteError('Cole o link completo do convite do Iron Book.')
+    }}>
+      <div className="field"><label htmlFor="group-invite-link">Link do convite</label>
+        <input id="group-invite-link" type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048}
+          aria-invalid={!!inviteError} aria-describedby={inviteError ? 'group-invite-error' : 'group-invite-hint'} value={inviteLink} onChange={event => { setInviteLink(event.target.value); setInviteError('') }} />
+        <p id="group-invite-hint" className="field-hint">Cole o link que recebeu, por exemplo pelo WhatsApp.</p>
+        {inviteError && <p id="group-invite-error" className="field-error" role="alert">{inviteError}</p>}
+      </div>
+      <div className="group-actions"><button type="submit" className="button button--primary">Consultar convite</button>
+        <button type="button" className="button button--secondary" onClick={() => { setEntering(false); setInviteLink(''); setInviteError('') }}>Voltar aos grupos</button></div>
+    </form>
+  </section>
+
   if (creating) return <section className="groups-page group-form-page" aria-labelledby="groups-title">
     <h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Criar grupo</h1>
     <form onSubmit={create} aria-busy={busy} className="group-form"><fieldset disabled={busy}><legend className="sr-only">Dados do grupo</legend>
@@ -69,7 +92,10 @@ export default function Groups({ onSessionExpired, initialId, demo }: Props & { 
   </section>
 
   return <section aria-labelledby="groups-title" className="groups-page">
-    <div className="groups-toolbar"><h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Grupos</h1>{!demo && <button type="button" className="button button--primary" onClick={() => { setCreating(true); setError(''); setNotice('') }}>Criar grupo</button>}</div>
+    <div className="groups-toolbar"><h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Grupos</h1>{!demo && <div className="groups-toolbar-actions">
+      <button type="button" className="button button--primary" onClick={() => { setCreating(true); setError(''); setNotice('') }}>Criar grupo</button>
+      {onInvite && <button type="button" className="button button--secondary" onClick={() => setEntering(true)}>Entrar com convite</button>}
+    </div>}</div>
     {notice && <p role="status" className="notice notice--success">{notice}</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" onClick={() => setVersion(value => value + 1)}>Tentar novamente</button></div>}
     {loading ? <p role="status">Carregando grupos…</p> : !error && (groups.length === 0 ? <p className="empty-state">Você ainda não participa de grupos. Crie um ou aceite um convite recebido.</p> : <ul className="group-directory">{groups.map(group => <li key={group.id}>
@@ -328,24 +354,29 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
   </section>
 }
 
-export function Invitation({ token, onSessionExpired, onJoined, onCancel }: Props & { token: string; onJoined: (group: FriendGroup) => void; onCancel: () => void }) {
+export function Invitation({ token, onSessionExpired, onJoined, onCancel }: Props & { token: string; onJoined: (group: FriendGroup, alreadyMember: boolean) => void; onCancel: () => void }) {
   const [preview, setPreview] = useState<InvitationPreview | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [retry, setRetry] = useState(false)
   const pending = useRef(false)
   const mounted = useRef(true)
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => { mounted.current = true; title.current?.focus(); return () => { mounted.current = false } }, [])
   useEffect(() => {
+    if (!token) {
+      setLoading(false); setError('Link de convite inválido. Peça o link completo ao responsável.')
+      return
+    }
     let active = true
-    setLoading(true); setError(''); setPreview(null)
+    setLoading(true); setError(''); setPreview(null); setRetry(false)
     // Apenas prévia. Aceitar é outra operação, disparada só pelo botão.
     void previewInvitation(token).then(result => { if (active) setPreview(result) }).catch(failure => {
       if (!active) return
       if (isSessionExpired(failure)) onSessionExpired()
-      else setError(failure instanceof ApiError && failure.status === 404 ? 'Convite indisponível ou expirado. Peça um novo link ao responsável.' : groupError(failure))
+      else { setError(groupError(failure)); setRetry(!(failure instanceof ApiError) || failure.status === 429 || failure.status >= 500) }
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [token, attempt, onSessionExpired])
@@ -355,21 +386,22 @@ export function Invitation({ token, onSessionExpired, onJoined, onCancel }: Prop
     pending.current = true; setBusy(true); setError('')
     try {
       const group = await acceptInvitation(token)
-      if (mounted.current) onJoined(group)
+      if (mounted.current) onJoined(group, preview.is_member)
     } catch (failure) {
       if (mounted.current) {
         if (isSessionExpired(failure)) onSessionExpired()
-        else setError(groupError(failure))
+        else { setError(groupError(failure)); if (failure instanceof ApiError && failure.status === 404) setPreview(null) }
       }
     } finally { pending.current = false; if (mounted.current) setBusy(false) }
   }
   return <section className="status-card" aria-labelledby="invitation-title">
     <h1 id="invitation-title" ref={title} tabIndex={-1} className="page-title">Convite para grupo</h1>
     {loading && <p role="status">Consultando convite…</p>}
-    {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div>}
-    {preview && <><h2>{preview.name}</h2><p>Válido até {date(preview.expires_at)}.</p><p>Entrar não compartilha seus treinos. Outros membros verão seu nome de exibição. Somente uma conclusão escolhida por você poderá ser compartilhada depois.</p>
-      {preview.is_member ? <p>Você já participa deste grupo.</p> : <p>Confirme abaixo se deseja entrar.</p>}
-      <button type="button" className="button button--primary" disabled={busy || loading} onClick={() => void join()}>{busy ? 'Aguarde…' : preview.is_member ? 'Abrir meu grupo' : 'Confirmar entrada no grupo'}</button></>}
-    <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>Voltar sem entrar</button>
+    {error && <div role="alert"><p className="notice notice--error">{error}</p>{retry && <button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>}</div>}
+    {preview && <><h2>{preview.name}</h2><p>Válido até {date(preview.expires_at)}.</p>
+      {preview.is_member ? <p>Você já participa deste grupo.</p> : <p>Os membros verão seu nome e a foto do perfil. Seus treinos ficam privados.</p>}
+    </>}
+    <div className="group-actions">{preview && <button type="button" className="button button--primary" disabled={busy || loading} onClick={() => void join()}>{busy ? 'Aguarde…' : preview.is_member ? 'Abrir grupo' : 'Entrar no grupo'}</button>}
+      <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>Voltar aos grupos</button></div>
   </section>
 }

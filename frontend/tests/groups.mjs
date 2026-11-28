@@ -65,7 +65,7 @@ async function compile(name) {
   let { code } = await transformWithOxc(source, `${name}.tsx`, { jsx: { runtime: 'automatic' } })
   for (const match of [...code.matchAll(/from ["']([^"']+)["']/g)]) {
     const dependency = match[1]
-    const url = dependency === './api' ? pathToFileURL(resolve(root, 'src/api.ts')).href
+    const url = ['./api', './inviteLink'].includes(dependency) ? pathToFileURL(resolve(root, `src/${dependency.slice(2)}.ts`)).href
       : dependency.startsWith('./') ? await compile(dependency.slice(2)) : pathToFileURL(require.resolve(dependency)).href
     code = code.replace(match[0], `from ${JSON.stringify(url)}`)
   }
@@ -76,8 +76,8 @@ async function compile(name) {
 const { default: Groups, Invitation } = await import(await compile('Groups'))
 const { default: ShareCompletion } = await import(await compile('ShareCompletion'))
 const props = { onSessionExpired() {} }
-const groups = renderToStaticMarkup(createElement(Groups, { ...props, initialId: null }))
-assert(groups.includes('Carregando grupos…') && groups.includes('Criar grupo'))
+const groups = renderToStaticMarkup(createElement(Groups, { ...props, initialId: null, onInvite() {} }))
+assert(groups.includes('Carregando grupos…') && groups.includes('Criar grupo') && groups.includes('Entrar com convite'))
 assert(groups.includes('tabindex="-1"') && groups.includes('Grupos'))
 assert(!groups.includes('<form'))
 const groupDetail = renderToStaticMarkup(createElement(Groups, { ...props, initialId: 7 }))
@@ -85,8 +85,16 @@ assert(groupDetail.includes('Voltar aos grupos') && groupDetail.includes('Carreg
 assert.equal((groupDetail.match(/<h1\b/g) || []).length, 1)
 assert(!groupDetail.includes('id="groups-title"') && !groupDetail.includes('Criar grupo'))
 const invitation = renderToStaticMarkup(createElement(Invitation, { ...props, token, onJoined() {}, onCancel() {} }))
-assert(invitation.includes('Consultando convite…') && invitation.includes('Voltar sem entrar'))
-assert(!invitation.includes('Confirmar entrada no grupo')) // só após prévia válida
+assert(invitation.includes('Consultando convite…') && invitation.includes('Voltar aos grupos'))
+assert(!invitation.includes('Entrar no grupo')) // só após prévia válida
+
+const { inviteHref, readInviteHash, tokenFromInviteLink } = await import('../src/inviteLink.ts')
+assert.deepEqual(readInviteHash(inviteHref(token, 'cadastro')), { token, step: 'cadastro' })
+assert.equal(tokenFromInviteLink(`  https://iron-book.example.test/${inviteHref(token)}\n`), token)
+assert.equal(tokenFromInviteLink(`http://localhost:5173/${inviteHref(token)}`), token)
+assert.equal(tokenFromInviteLink('https://iron-book.example.test/#/convite/curto'), null)
+assert.equal(tokenFromInviteLink(`https://user@example.test/${inviteHref(token)}`), null)
+assert.equal(tokenFromInviteLink(`file:///${inviteHref(token)}`), null)
 const sharing = renderToStaticMarkup(createElement(ShareCompletion, { ...props, sessionId: 12 }))
 assert(sharing.includes('type="button"') && sharing.includes('Compartilhar conclusão'))
 assert(!sharing.includes('<form')) // nenhuma seleção/confirmação automática

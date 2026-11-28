@@ -181,11 +181,15 @@ class GroupTests(TestCase):
             self.assertEqual(self.write(name, {"token": "invalid"}, client=client).status_code, 400)
         GroupInvite.objects.filter(pk=data["id"]).update(created_at=timezone.now()-timedelta(days=8), expires_at=timezone.now()-timedelta(days=1))
         for name in ["invite-preview", "invite-accept"]:
-            self.assertEqual(self.write(name, {"token": raw}, client=client).status_code, 404)
+            response = self.write(name, {"token": raw}, client=client)
+            self.assertEqual(response.status_code, 404)
+            self.assertIn("expirou", response.data["detail"])
         data, raw = self.invite()
         self.assertEqual(self.write("invite-revoke", {}, self.group.pk, data["id"]).data["status"], "revoked")
         for name in ["invite-preview", "invite-accept"]:
-            self.assertEqual(self.write(name, {"token": raw}, client=client).status_code, 404)
+            response = self.write(name, {"token": raw}, client=client)
+            self.assertEqual(response.status_code, 404)
+            self.assertIn("revogado", response.data["detail"])
         self.assertEqual(GroupMembership.objects.count(), 2)
 
     def test_cannot_revoke_invite_or_remove_member_from_another_group(self):

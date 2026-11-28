@@ -6,11 +6,14 @@ import Training from './Training'
 import Groups, { Invitation } from './Groups'
 import { ApiError, getMe, isSessionExpired, postAuth } from './api'
 import type { User } from './api'
+import { inviteHref, readInviteHash } from './inviteLink'
 
 type Page = 'login' | 'cadastro' | 'meus-treinos' | 'exercicios' | 'grupos' | 'convite' | 'perfil' | 'seguranca' | 'esqueci-senha' | 'redefinir-senha'
 type Notice = { kind: 'success' | 'warning'; text: string }
 
 function currentPage(): Page {
+  const invitation = readInviteHash(window.location.hash)
+  if (invitation) return invitation.step ?? 'convite'
   if (window.location.hash === '#/cadastro') return 'cadastro'
   if (window.location.hash === '#/login') return 'login'
   if (window.location.hash === '#/exercicios') return 'exercicios'
@@ -26,7 +29,7 @@ function currentPage(): Page {
 export default function App() {
   const [page, setPage] = useState<Page>(currentPage)
   const [recovery, setRecovery] = useState(() => window.location.hash.split('/').slice(2))
-  const [inviteToken, setInviteToken] = useState(() => window.location.hash.startsWith('#/convite/') ? window.location.hash.slice('#/convite/'.length) : '')
+  const [inviteToken, setInviteToken] = useState(() => readInviteHash(window.location.hash)?.token ?? '')
   const [joinedGroup, setJoinedGroup] = useState<number | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [sessionStatus, setSessionStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -39,8 +42,11 @@ export default function App() {
   const logoutPending = useRef(false)
   const pageTitle = useRef<HTMLHeadingElement>(null)
 
-  const navigate = useCallback((next: Page) => {
-    window.history.replaceState(null, '', next === 'convite' && inviteToken ? `#/convite/${inviteToken}` : `#/${next}`)
+  const navigate = useCallback((next: Page, token = inviteToken) => {
+    const authStep = next === 'login' || next === 'cadastro' || next === 'esqueci-senha' ? next : undefined
+    const keptToken = next === 'convite' || authStep ? token : ''
+    window.history.replaceState(null, '', keptToken ? inviteHref(keptToken, authStep) : `#/${next}`)
+    setInviteToken(keptToken)
     setPage(next)
   }, [inviteToken])
 
@@ -54,7 +60,7 @@ export default function App() {
   useEffect(() => {
     const update = () => {
       setRecovery(window.location.hash.split('/').slice(2))
-      if (window.location.hash.startsWith('#/convite/')) setInviteToken(window.location.hash.slice('#/convite/'.length))
+      setInviteToken(readInviteHash(window.location.hash)?.token ?? '')
       if (currentPage() !== 'grupos') setJoinedGroup(null)
       setPage(currentPage()); setNotice(null)
     }
@@ -138,15 +144,14 @@ export default function App() {
       await postAuth('logout')
       sessionVersion.current += 1
       setUser(null)
-      setInviteToken('')
       setJoinedGroup(null)
       setNotice({ kind: 'success', text: 'Você saiu da sua conta.' })
-      navigate('login')
+      navigate('login', '')
     } catch (error) {
       if (isSessionExpired(error)) {
         setUser(null)
         setNotice({ kind: 'warning', text: 'Sua sessão expirou. Entre novamente para continuar.' })
-        navigate('login')
+        navigate('login', '')
       } else setLogoutError(error instanceof ApiError ? error.message : 'Não foi possível sair. Tente novamente.')
     } finally {
       logoutPending.current = false
@@ -178,7 +183,7 @@ export default function App() {
 
         {sessionStatus === 'ready' && <>
           {notice && <div className={`notice notice--${notice.kind}`} role="status">{notice.text}</div>}
-          {(page === 'esqueci-senha' || page === 'redefinir-senha') && <PasswordRecovery uid={page === 'redefinir-senha' ? recovery[0] : undefined} token={page === 'redefinir-senha' ? recovery[1] : undefined} onReset={text => {
+          {(page === 'esqueci-senha' || page === 'redefinir-senha') && <PasswordRecovery uid={page === 'redefinir-senha' ? recovery[0] : undefined} token={page === 'redefinir-senha' ? recovery[1] : undefined} loginHref={inviteToken ? inviteHref(inviteToken, 'login') : undefined} onReset={text => {
             sessionVersion.current += 1; setUser(null); setNotice({ kind: 'success', text }); navigate('login')
           }} />}
           {user ? <>
@@ -187,8 +192,14 @@ export default function App() {
             {page === 'exercicios' && <ExerciseCatalog onSessionExpired={expireSession} />}
             {page === 'perfil' && <Profile user={user} onSessionExpired={expireSession} onSaved={updatedUser => { sessionVersion.current += 1; setUser(current => current?.id === updatedUser.id ? updatedUser : current) }} />}
             {page === 'seguranca' && <Security onSessionExpired={expireSession} />}
-            {page === 'grupos' && <Groups onSessionExpired={expireSession} initialId={joinedGroup} />}
-            {page === 'convite' && <Invitation key={inviteToken} token={inviteToken} onSessionExpired={expireSession} onJoined={group => { setInviteToken(''); setJoinedGroup(group.id); setNotice({ kind: 'success', text: 'Você participa deste grupo. Seus treinos continuam privados.' }); navigate('grupos') }} onCancel={() => { setInviteToken(''); navigate('meus-treinos') }} />}
+            {page === 'grupos' && <Groups onSessionExpired={expireSession} initialId={joinedGroup} onInvite={token => {
+              setNotice(null); setJoinedGroup(null); navigate('convite', token)
+            }} />}
+            {page === 'convite' && <Invitation key={inviteToken} token={inviteToken} onSessionExpired={expireSession} onJoined={(group, alreadyMember) => {
+              setJoinedGroup(group.id)
+              setNotice({ kind: 'success', text: alreadyMember ? 'Você já participa deste grupo.' : 'Você entrou no grupo. Seus treinos continuam privados.' })
+              navigate('grupos')
+            }} onCancel={() => { setJoinedGroup(null); navigate('grupos') }} />}
             <section className="workouts" aria-labelledby="workouts-title" hidden={page !== 'meus-treinos'}>
             <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
             <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
@@ -196,7 +207,7 @@ export default function App() {
           </section>
           </> : page !== 'esqueci-senha' && page !== 'redefinir-senha' && <>
           {inviteToken && <p className="notice notice--warning">Entre ou crie uma conta para consultar o convite. Você só entrará no grupo após confirmar.</p>}
-          <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} onLogin={onLogin}
+          <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} inviteToken={inviteToken} onLogin={onLogin}
             onRegistered={email => {
               setInitialEmail(email)
               setNotice({ kind: 'success', text: 'Conta criada com sucesso. Entre com seu e-mail e senha.' })
