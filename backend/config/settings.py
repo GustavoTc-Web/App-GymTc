@@ -37,6 +37,7 @@ CSRF_TRUSTED_ORIGINS = [
 # Cookies restritos ao host atual. Em produção (DEBUG=false), exigem HTTPS.
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
 PASSWORD_RESET_TIMEOUT = 60 * 60
+PASSWORD_RESET_EMAIL_ENABLED = True
 EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend")
 DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "Iron Book <no-reply@localhost>")
 EMAIL_HOST = os.environ.get("DJANGO_EMAIL_HOST", "localhost")

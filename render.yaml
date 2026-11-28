@@ -27,7 +27,3 @@ services:
         sync: false
       - key: SUPABASE_MEDIA_BUCKET
         value: iron-book-private
-      - key: BREVO_API_KEY
-        sync: false
-      - key: DJANGO_DEFAULT_FROM_EMAIL
-        sync: false

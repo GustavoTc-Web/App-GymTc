@@ -55,8 +55,7 @@ if on_render or storage_endpoint:
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
 
-BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")  # noqa: F405
-if on_render or BREVO_API_KEY:
-    if not BREVO_API_KEY:
-        raise ImproperlyConfigured("Configure a chave da API de e-mail do Brevo.")  # noqa: F405
-    EMAIL_BACKEND = "config.brevo.BrevoEmailBackend"
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()  # noqa: F405
+brevo_sender = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "").strip()  # noqa: F405
+PASSWORD_RESET_EMAIL_ENABLED = bool(BREVO_API_KEY and brevo_sender)
+EMAIL_BACKEND = "config.brevo.BrevoEmailBackend" if PASSWORD_RESET_EMAIL_ENABLED else "django.core.mail.backends.dummy.EmailBackend"

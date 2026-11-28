@@ -23,6 +23,7 @@ from rest_framework.views import APIView
 from .models import User
 
 logger = logging.getLogger(__name__)
+RESET_EMAIL_UNAVAILABLE = "Recuperação de senha por e-mail temporariamente indisponível"
 
 
 class PasswordInput(serializers.Serializer):
@@ -74,7 +75,19 @@ class ResetRequestView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_reset"
 
+    def get_throttles(self):
+        if self.request.method in ("GET", "HEAD"):
+            return []
+        return super().get_throttles()
+
+    def get(self, request):
+        if not settings.PASSWORD_RESET_EMAIL_ENABLED:
+            return Response({"available": False, "detail": RESET_EMAIL_UNAVAILABLE})
+        return Response({"available": True})
+
     def post(self, request):
+        if not settings.PASSWORD_RESET_EMAIL_ENABLED:
+            return Response({"detail": RESET_EMAIL_UNAVAILABLE, "code": "password_reset_email_unavailable"}, status=503)
         if not isinstance(request.data, dict) or set(request.data) != {"email"}:
             raise ValidationError({"email": "Informe somente o e-mail."})
         form = PasswordResetForm(request.data)

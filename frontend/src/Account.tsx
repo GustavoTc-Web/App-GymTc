@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import NameEditor from './NameEditor'
 import PhotoEditor from './PhotoEditor'
 import type { PhotoCrop } from './photoCrop'
-import { ApiError, changePassword, confirmPasswordReset, getPhotoForEditing, isSessionExpired, removePhoto, requestPasswordReset, uploadPhoto } from './api'
+import { ApiError, changePassword, confirmPasswordReset, getPasswordResetAvailability, getPhotoForEditing, isSessionExpired, removePhoto, requestPasswordReset, uploadPhoto } from './api'
 import type { User } from './api'
 
 type Props = { user: User; onSaved: (user: User) => void; onSessionExpired: () => void }
@@ -111,6 +111,8 @@ function PasswordScreen({ mode, uid = '', token = '', onReset, onSessionExpired,
   const [current, setCurrent] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [checkingEmail, setCheckingEmail] = useState(mode === 'request')
+  const [emailUnavailable, setEmailUnavailable] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -118,9 +120,21 @@ function PasswordScreen({ mode, uid = '', token = '', onReset, onSessionExpired,
   const mounted = useRef(true)
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => { mounted.current = true; title.current?.focus(); return () => { mounted.current = false } }, [])
+  useEffect(() => {
+    if (mode !== 'request') return
+    const controller = new AbortController()
+    void getPasswordResetAvailability(controller.signal).then(result => {
+      if (!controller.signal.aborted && !result.available) setEmailUnavailable(result.detail)
+    }).catch(() => {
+      // Em caso de falha na consulta, o envio ainda pode ser tentado.
+    }).finally(() => {
+      if (!controller.signal.aborted) setCheckingEmail(false)
+    })
+    return () => controller.abort()
+  }, [mode])
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (pending.current) return
+    if (pending.current || checkingEmail || emailUnavailable) return
     pending.current = true; setBusy(true); setError(''); setNotice('')
     try {
       const result = mode === 'request' ? await requestPasswordReset(email) : mode === 'change' ? await changePassword(current, password, confirmation) : await confirmPasswordReset(uid, token, password, confirmation)
@@ -130,18 +144,24 @@ function PasswordScreen({ mode, uid = '', token = '', onReset, onSessionExpired,
         else setNotice(result.detail)
       }
     } catch (failure) {
-      if (mounted.current) { if (isSessionExpired(failure)) onSessionExpired?.(); else setError(message(failure)) }
+      if (mounted.current) {
+        if (mode === 'request' && failure instanceof ApiError && failure.code === 'password_reset_email_unavailable') setEmailUnavailable(failure.message)
+        else if (isSessionExpired(failure)) onSessionExpired?.()
+        else setError(message(failure))
+      }
     } finally { pending.current = false; if (mounted.current) setBusy(false) }
   }
   return <section className="account-page" aria-labelledby="security-title"><h1 id="security-title" className="page-title" tabIndex={-1} ref={title}>{mode === 'change' ? 'Segurança' : mode === 'request' ? 'Esqueci minha senha' : 'Redefinir senha'}</h1>
-    <form onSubmit={save} aria-busy={busy} className="account-panel"><fieldset disabled={busy} className="form-fields"><legend className="sr-only">{mode === 'change' ? 'Alterar senha' : 'Recuperar acesso'}</legend>
+    {checkingEmail && <p role="status">Verificando disponibilidade…</p>}
+    {emailUnavailable && <p className="notice notice--warning" role="status">{emailUnavailable}</p>}
+    {!checkingEmail && !emailUnavailable && <form onSubmit={save} aria-busy={busy} className="account-panel"><fieldset disabled={busy} className="form-fields"><legend className="sr-only">{mode === 'change' ? 'Alterar senha' : 'Recuperar acesso'}</legend>
       {mode === 'request' ? <div className="field"><label htmlFor="reset-email">E-mail cadastrado</label><input id="reset-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /></div> : <>
         {mode === 'change' && <div className="field"><label htmlFor="current-password">Senha atual</label><input id="current-password" type="password" autoComplete="current-password" required maxLength={4096} value={current} onChange={event => setCurrent(event.target.value)} /></div>}
         <div className="field"><label htmlFor="new-password">Nova senha</label><input id="new-password" type="password" autoComplete="new-password" required maxLength={4096} value={password} onChange={event => setPassword(event.target.value)} aria-describedby="new-password-hint" /><p id="new-password-hint" className="field-hint">Use ao menos 8 caracteres; evite senhas comuns ou dados pessoais.</p></div>
         <div className="field"><label htmlFor="confirm-password">Confirme a nova senha</label><input id="confirm-password" type="password" autoComplete="new-password" required maxLength={4096} value={confirmation} onChange={event => setConfirmation(event.target.value)} /></div>
       </>}
       <button className="button button--primary" type="submit">{busy ? 'Aguarde…' : mode === 'request' ? 'Solicitar link de redefinição' : mode === 'change' ? 'Alterar senha' : 'Salvar nova senha'}</button>
-    </fieldset></form>
+    </fieldset></form>}
     {error && <p role="alert" className="notice notice--error">{error}</p>}{notice && <p role="status" className="notice notice--success">{notice}</p>}
     {mode === 'change' ? <p className="secondary">A troca mantém esta sessão e exige novo login nas demais.</p> : <a href={loginHref}>Voltar para entrar</a>}
   </section>

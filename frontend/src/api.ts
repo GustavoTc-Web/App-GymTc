@@ -47,10 +47,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
-    if (response.status >= 500) {
+    const error = new ApiError(response.status, data)
+    if (response.status >= 500 && !(response.status === 503 && error.code === 'password_reset_email_unavailable')) {
       throw new ApiError(response.status, { detail: 'O serviço está indisponível. Tente novamente em instantes.' })
     }
-    throw new ApiError(response.status, data)
+    throw error
   }
   if (data === null) throw new ApiError(0, { detail: 'Não foi possível receber a resposta. Tente novamente.' })
   return data as T
@@ -104,6 +105,9 @@ export function changePassword(current: string, password: string, confirmation: 
   return write<{ detail: string }>('POST', 'auth/password/change/', { current_password: current, new_password: password, new_password_confirmation: confirmation })
 }
 export function requestPasswordReset(email: string) { return write<{ detail: string }>('POST', 'auth/password/reset/', { email }) }
+export function getPasswordResetAvailability(signal: AbortSignal) {
+  return request<{ available: true } | { available: false; detail: string }>('auth/password/reset/', { signal })
+}
 export function confirmPasswordReset(uid: string, token: string, password: string, confirmation: string) {
   return write<{ detail: string }>('POST', 'auth/password/reset/confirm/', { uid, token, new_password: password, new_password_confirmation: confirmation })
 }
