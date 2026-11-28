@@ -21,3 +21,42 @@ MIDDLEWARE = [
 ]
 ROOT_URLCONF = "config.beta_urls"
 WHITENOISE_ROOT = BASE_DIR / "web"  # noqa: F405
+
+on_render = os.environ.get("RENDER") == "true"  # noqa: F405
+storage_endpoint = os.environ.get("SUPABASE_S3_ENDPOINT")  # noqa: F405
+if on_render or storage_endpoint:
+    from botocore.config import Config
+
+    endpoint = urlsplit(storage_endpoint or "")  # noqa: F405
+    if not endpoint.hostname or endpoint.scheme not in {"http", "https"}:
+        raise ImproperlyConfigured("Configure SUPABASE_S3_ENDPOINT com o endpoint S3 do projeto.")  # noqa: F405
+    if on_render and (endpoint.scheme != "https" or not endpoint.hostname.endswith(".storage.supabase.co")):
+        raise ImproperlyConfigured("No Render, use o endpoint HTTPS de Storage do Supabase.")  # noqa: F405
+    STORAGES = {
+        "default": {
+            "BACKEND": "config.private_storage.PrivateMediaStorage",
+            "OPTIONS": {
+                "endpoint_url": storage_endpoint,
+                "bucket_name": os.environ["SUPABASE_MEDIA_BUCKET"],  # noqa: F405
+                "region_name": os.environ["SUPABASE_S3_REGION"],  # noqa: F405
+                "access_key": os.environ["SUPABASE_S3_ACCESS_KEY_ID"],  # noqa: F405
+                "secret_key": os.environ["SUPABASE_S3_SECRET_ACCESS_KEY"],  # noqa: F405
+                "default_acl": None,
+                "querystring_auth": False,
+                "file_overwrite": False,
+                "max_memory_size": 1024 * 1024,
+                "client_config": Config(
+                    signature_version="s3v4", s3={"addressing_style": "path"},
+                    request_checksum_calculation="when_required", response_checksum_validation="when_required",
+                    connect_timeout=5, read_timeout=15, retries={"total_max_attempts": 2},
+                ),
+            },
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")  # noqa: F405
+if on_render or BREVO_API_KEY:
+    if not BREVO_API_KEY:
+        raise ImproperlyConfigured("Configure a chave da API de e-mail do Brevo.")  # noqa: F405
+    EMAIL_BACKEND = "config.brevo.BrevoEmailBackend"

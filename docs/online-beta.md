@@ -2,29 +2,21 @@
 
 A branch `feat/iron-book-online-beta` parte de `b0c35bc`, a versão local com check-in por imagem e legenda, fotos dos membros e classificação mensal. O beta usa banco, arquivos, chaves e contas próprios.
 
-## Hospedagem proposta
+## Hospedagem com orçamento de R$ 0
 
-O `render.yaml` descreve um serviço web Render Starter com TLS, um PostgreSQL 17 gerenciado sem acesso externo e um disco separado para fotos e GIFs. O mesmo contêiner serve React e Django na mesma origem. O app usa o domínio HTTPS atribuído ao serviço para convites e recuperação de senha. Os arquivos privados são entregues pelas rotas autenticadas do Django. O disco de mídia só é montável por uma instância. [Render Blueprint](https://render.com/docs/blueprint-spec) · [Discos persistentes](https://render.com/docs/disks)
+O Blueprint cria um serviço web Docker no **Render Free**, com HTTPS no subdomínio atribuído. React e Django usam a mesma origem. Banco e arquivos ficam em um projeto separado no **Supabase Free**. E-mails transacionais saem pelo **Brevo Free**, por HTTPS, pois o Render Free bloqueia as portas SMTP. [Render Free](https://render.com/docs/free) · [Preços do Supabase](https://supabase.com/pricing) · [Brevo Free](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan)
 
-| Recurso | Estimativa mensal |
-| --- | ---: |
-| Web Starter | US$ 7,00 |
-| PostgreSQL `0.1c-256mb` | US$ 6,00 |
-| Armazenamento do PostgreSQL, 1 GB | US$ 0,30 |
-| Disco de fotos e GIFs, 1 GB | US$ 0,25 |
-| **Total estimado** | **US$ 13,55** |
+Use um workspace Render Hobby sem método de pagamento para que exceder franquias suspenda o serviço ou novos builds. Confira o plano antes de aplicar o Blueprint. O Render adormece após 15 minutos sem tráfego e pode suspender serviços Free com tráfego externo incomum. O Supabase Free inclui 500 MB de banco e 1 GB de arquivos e pode pausar projetos inativos por uma semana. O Brevo Free admite até 300 envios diários. [Limites do Render](https://render.com/docs/free) · [Supabase Free](https://supabase.com/pricing)
 
-Estimativa para o workspace de entrada, antes de impostos, excedentes de tráfego e eventual custo do provedor SMTP. A URL `.onrender.com` inclui HTTPS. Confira os valores apresentados pelo Render antes de criar recursos. [Tabela oficial do Render](https://render.com/pricing) · [Hospedagem Docker e TLS](https://render.com/hosting/docker)
+## Configurar as contas e publicar
 
-## Publicar após aprovação do custo
+1. No [Supabase Dashboard](https://supabase.com/dashboard), crie um projeto novo em uma organização **Free**, desative a **Data API** em **Advanced Options** e use uma senha nova de banco. Em **Connect**, copie a URI do **Session pooler** (porta 5432) para `DATABASE_URL` no Render. Preencha a senha na URI, codificando caracteres especiais. O pooler funciona por IPv4 no plano gratuito. [Conexão PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
+2. No mesmo projeto, em **Storage → New bucket**, crie `iron-book-private` com **Public bucket** desligado. Deixe o bucket sem políticas de leitura ou escrita para clientes. Em **Storage → Settings → S3 Connection**, habilite S3 e gere um par de chaves exclusivo do beta. No Render, configure `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION`, `SUPABASE_S3_ACCESS_KEY_ID` e `SUPABASE_S3_SECRET_ACCESS_KEY`. As chaves ficam no servidor. O Django lê os objetos pelas rotas autenticadas, sem links públicos ou assinados. [Chaves S3](https://supabase.com/docs/guides/storage/s3/authentication) · [Buckets privados](https://supabase.com/docs/guides/storage/buckets/fundamentals)
+3. No [Brevo](https://app.brevo.com/), selecione o plano **Free**. Em **Settings → Senders, Domains & Dedicated IPs → Senders**, adicione e verifique o remetente. Em **SMTP & API → API Keys**, gere uma chave e preencha `BREVO_API_KEY` no Render. Preencha `DJANGO_DEFAULT_FROM_EMAIL` com o remetente verificado. Para recuperação, deixe o rastreamento de links desativado no Brevo. [API de envio](https://developers.brevo.com/reference/send-transac-email)
+4. No [Render Dashboard](https://dashboard.render.com/), conecte o GitHub com acesso somente a `GustavoTc-Web/App-GymTc`. Em **New → Blueprint**, escolha a branch `feat/iron-book-online-beta` e `render.yaml`. Confira que aparece um único serviço **Free** e nenhum disco ou banco Render. Preencha as variáveis diretamente no painel. O Render gera `DJANGO_SECRET_KEY`. O aplicativo usa o subdomínio atribuído como origem de convites, cookies, CSRF e recuperação.
+5. Aguarde o deploy saudável. A imagem aplica as migrações e, em um catálogo vazio, carrega 20 exercícios. Abra `/api/health/` no domínio fornecido e execute o roteiro abaixo. Envie um e-mail de recuperação para uma conta de teste real e confirme que o link abre nesse domínio e só funciona uma vez.
 
-1. Entre no [painel do Render](https://dashboard.render.com/) e conecte o GitHub com acesso somente a `GustavoTc-Web/App-GymTc`. Em **New → Blueprint**, escolha esse repositório, a branch `feat/iron-book-online-beta` e o arquivo `render.yaml`. Revise os recursos e a cobrança.
-2. Preencha `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_PASSWORD` e `DJANGO_DEFAULT_FROM_EMAIL` no Render. Use credenciais novas e um remetente verificado no provedor de e-mail. O Blueprint usa porta 587 com STARTTLS. Guarde esses valores no painel.
-3. O Render gera `DJANGO_SECRET_KEY` e injeta a conexão interna `DATABASE_URL`. A aplicação usa `RENDER_EXTERNAL_HOSTNAME` como origem HTTPS. Se for adotar um domínio próprio, configure o TLS nesse domínio e defina `APP_PUBLIC_ORIGIN` para ele. O mesmo hostname será usado nos convites, e-mails, cookies e verificação CSRF.
-4. Aguarde o status saudável. Na inicialização, a imagem aplica migrações, preenche um catálogo vazio com 20 exercícios e reúne os arquivos estáticos do Admin. Uploads de GIFs exigem revisão de permissão no Admin. O disco preserva mídias entre reinícios. Configure a rotina de backup de banco e mídia antes de depender desses dados.
-5. Confira o plano e a URL no painel. Abra `/api/health/` no domínio obtido e rode o teste de convite abaixo. Envie um e-mail real de recuperação de senha a uma conta de teste e abra seu link. A publicação deve ser validada pela URL atribuída pelo Render, com o notebook desligado.
-
-Para administrar o catálogo e demonstrações, crie uma conta administrativa pelo shell do **serviço do beta** com `python manage.py createsuperuser --settings=config.beta`. Faça isso pelo acesso autenticado do provedor. As contas iniciais, o catálogo de demonstrações e as mídias do notebook ficam na instalação local.
+O Render Free não oferece shell. Para criar uma conta administrativa, use um terminal confiável conectado **ao banco do beta** pelo Session pooler. Na pasta `backend`, instale `requirements.txt`, configure a variável `DATABASE_URL` e uma chave Django temporária no processo local e rode `python manage.py createsuperuser`. Nenhum arquivo de configuração local precisa ser alterado. GIFs só ficam disponíveis aos usuários depois da autorização no Admin.
 
 ## Convite, check-in e persistência
 

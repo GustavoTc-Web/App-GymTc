@@ -8,6 +8,9 @@ from .models import Exercise
 class DemonstrationFileInput(forms.ClearableFileInput):
     template_name = "exercises/demonstration_file_input.html"
 
+    def is_initial(self, value):
+        return bool(value)
+
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
         context["widget"]["media_url"] = self.media_url

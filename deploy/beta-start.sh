@@ -1,11 +1,6 @@
 #!/bin/sh
 set -eu
 
-if [ "$(id -u)" = 0 ]; then
-    install -d -o app -g app "${DJANGO_MEDIA_ROOT:?}"
-    exec setpriv --reuid=app --regid=app --init-groups /bin/sh "$0"
-fi
-
 export DJANGO_SETTINGS_MODULE=config.beta
 umask 027
 
