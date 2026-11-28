@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { acceptInvitation, ApiError, closeGroup, createGroup, createGroupInvite, editGroup, getGroup, getGroupActivity, getGroupInvites, getGroups, getSessionHistory, isSessionExpired, leaveGroup, previewInvitation, removeGroupMember, removeGroupShare, revokeGroupInvite, shareCompletion } from './api'
+import { acceptInvitation, ApiError, closeGroup, createGroup, createGroupInvite, editGroup, getGroup, getGroupActivity, getGroupInvites, getGroupRanking, getGroups, getSessionHistory, isSessionExpired, leaveGroup, previewInvitation, publishGroupCheckIn, removeGroupMember, removeGroupPhoto, removeGroupShare, revokeGroupInvite, updateGroupPhoto } from './api'
 import type { ActivityPage, FriendGroup, GroupDetail, GroupInvite, InvitationPreview } from './api'
 import GroupCheckIn from './GroupCheckIn'
 import GroupFeed, { GroupAvatar } from './GroupFeed'
@@ -74,7 +74,7 @@ export default function Groups({ onSessionExpired, initialId, demo }: Props & { 
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" onClick={() => setVersion(value => value + 1)}>Tentar novamente</button></div>}
     {loading ? <p role="status">Carregando grupos…</p> : !error && (groups.length === 0 ? <p className="empty-state">Você ainda não participa de grupos. Crie um ou aceite um convite recebido.</p> : <ul className="group-directory">{groups.map(group => <li key={group.id}>
       <button type="button" className="group-entry" aria-label={`Abrir grupo ${group.name}`} onClick={() => { setSelected(group.id); setNotice('') }}>
-        <GroupAvatar name={group.name} color={group.name.length} />
+        <GroupAvatar name={group.name} photo={group.photo_url} color={group.name.length} />
         <span className="group-entry-content"><strong>{group.name}</strong>{group.description && <span>{group.description}</span>}{group.is_responsible && <small>Responsável</small>}</span>
         <span className="group-entry-arrow" aria-hidden="true">›</span>
       </button>
@@ -103,6 +103,7 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [cover, setCover] = useState<File | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [loadError, setLoadError] = useState('')
@@ -113,13 +114,15 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
   const title = useRef<HTMLHeadingElement>(null)
   const checkInButton = useRef<HTMLButtonElement>(null)
   const inviteField = useRef<HTMLInputElement>(null)
+  const coverInput = useRef<HTMLInputElement>(null)
+  const inSettings = tab === 'settings'
   const dirty = editing && group !== null && (name !== group.name || description !== group.description)
   const describeError = useCallback((failure: unknown) => {
     if (isSessionExpired(failure)) onSessionExpired()
     return groupError(failure)
   }, [onSessionExpired])
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-  useEffect(() => { title.current?.focus() }, [group?.id, editing])
+  useEffect(() => { title.current?.focus() }, [group?.id, editing, inSettings])
   useEffect(() => {
     if (!dirty) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
@@ -165,6 +168,7 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
     if (!dirty || window.confirm('Descartar as alterações do grupo?')) { setEditing(false); setError('') }
   }
   function selectTab(value: typeof tab) {
+    if (inSettings && value !== 'settings') setCover(null)
     setTab(value)
     setError('')
     setNotice('')
@@ -172,6 +176,15 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
   function closeComposer() {
     setComposing(false)
     requestAnimationFrame(() => checkInButton.current?.focus())
+  }
+  function changeCover(operation: () => Promise<unknown>, message: string) {
+    void act(async () => {
+      await operation()
+      if (mounted.current) {
+        setCover(null)
+        if (coverInput.current) coverInput.current.value = ''
+      }
+    }, message)
   }
   const unavailable = busy || loading
   const activeInvites = invites.filter(invite => invite.status === 'active')
@@ -190,13 +203,18 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
   </section>
 
   return <section className="groups-page group-detail group-hub" aria-labelledby="group-detail-title" aria-busy={unavailable}>
+    {inSettings ? <header className="group-settings-heading">
+      <button type="button" className="group-text-button" disabled={busy} onClick={() => selectTab('activities')}><span aria-hidden="true">‹</span> Voltar ao grupo</button>
+      <h1 id="group-detail-title" ref={title} tabIndex={-1} className="page-title">Configurações</h1>
+      {group && <p className="secondary">{group.name}</p>}
+    </header> : <>
     <div className="group-hub-top">
       <button type="button" className="group-text-button" disabled={busy || composing} onClick={() => onBack()}><span aria-hidden="true">‹</span> Voltar aos grupos</button>
-      {group && !demo && <button type="button" className="group-text-button" disabled={busy || composing} aria-pressed={tab === 'settings'} onClick={() => selectTab(tab === 'settings' ? 'activities' : 'settings')}>Configurações</button>}
+      {group && !demo && <button type="button" className="group-text-button" disabled={busy || composing} onClick={() => selectTab('settings')}>Configurações</button>}
     </div>
     <header className="group-hub-header">
       <div className="group-hub-intro">
-        {group && <GroupAvatar name={group.name} color={group.name.length} />}
+        {group && <GroupAvatar name={group.name} photo={group.photo_url} color={group.name.length} />}
         <div><h1 id="group-detail-title" ref={title} tabIndex={-1} className="page-title">{group?.name || 'Grupo'}</h1>
           {group?.description && <p className="group-hub-description">{group.description}</p>}
           {group && <p className="group-hub-count">{group.members.length} {group.members.length === 1 ? 'membro' : 'membros'}</p>}
@@ -205,17 +223,12 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
       {group && !composing && <button ref={checkInButton} type="button" className="button button--primary group-checkin-trigger" disabled={unavailable} onClick={() => { selectTab('activities'); setComposing(true) }}><span aria-hidden="true">＋</span> Fazer check-in</button>}
     </header>
     {group && !composing && <nav className="group-hub-tabs" aria-label="Áreas do grupo">{([['activities', 'Feed'], ['ranking', 'Classificação'], ['members', 'Membros']] as const).map(([value, label]) => <button key={value} type="button" className="button" disabled={busy} aria-pressed={tab === value} onClick={() => selectTab(value)}>{label}</button>)}</nav>}
+    </>}
     {loading && <p role="status">Carregando grupo…</p>}
     {(error || loadError) && <div role="alert"><p className="notice notice--error">{error || loadError}</p><button type="button" className="button button--secondary" disabled={unavailable} onClick={() => setVersion(value => value + 1)}>Tentar novamente</button></div>}
     {notice && <p className="notice notice--success" role="status">{notice}</p>}
-    {group && composing && <GroupCheckIn groupName={group.name} acceptsPhoto={!!demo} sessions={demo?.sessions ?? getSessionHistory} describeError={describeError}
-      onCancel={closeComposer} onPublish={draft => {
-        if (demo) return demo.publish(id, draft)
-        if (draft.sessionId === null || draft.photo || draft.caption) {
-          return Promise.reject(new ApiError(400, { detail: 'Selecione um treino concluído para publicar.' }))
-        }
-        return shareCompletion(id, draft.sessionId)
-      }}
+    {group && composing && <GroupCheckIn groupName={group.name} sessions={demo?.sessions ?? getSessionHistory} describeError={describeError}
+      onCancel={closeComposer} onPublish={draft => demo ? demo.publish(id, draft) : publishGroupCheckIn(id, draft)}
       onPublished={() => {
         closeComposer()
         setNotice(demo ? 'Check-in adicionado à prévia local.' : 'Check-in publicado no grupo.')
@@ -232,7 +245,7 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
           }, demo ? 'Publicação removida da prévia.' : 'Publicação removida.')
         }
       }} />}
-      {tab === 'ranking' && <GroupRanking groupId={id} load={demo?.ranking} version={version} describeError={describeError} />}
+      {tab === 'ranking' && <GroupRanking groupId={id} load={demo?.ranking ?? getGroupRanking} version={version} describeError={describeError} />}
 
       {tab === 'members' && <section aria-labelledby="members-title"><h2 id="members-title">Membros</h2><ul className="group-members group-hub-members">{group.members.map(member => <li key={member.id}><span className="group-member-name"><GroupAvatar name={member.display_name} photo={member.photo_url} color={member.display_name.length} /><span>{member.display_name}{member.is_responsible && <small>Responsável</small>}</span></span>
         {!demo && group.is_responsible && !member.is_responsible && <button type="button" className="button button--secondary group-danger-button" disabled={unavailable} onClick={() => {
@@ -240,19 +253,39 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
         }}>Remover<span className="sr-only"> {member.display_name}</span></button>}
       </li>)}</ul></section>}
 
-      {tab === 'settings' && <section aria-labelledby="group-settings-title"><h2 id="group-settings-title">Configurações</h2>
-        {group.is_responsible && <>
-          <button type="button" className="button button--secondary" disabled={unavailable} onClick={() => { setName(group.name); setDescription(group.description); setEditing(true); setError('') }}>Editar grupo</button>
-          <section className="group-invite-settings" aria-labelledby="invites-title"><h3 id="invites-title">Convites ativos</h3><p className="secondary">Links válidos por 7 dias. Copie e envie por sua conta.</p>
+      {inSettings && <div className="group-settings-content">
+        <section className="group-settings-card" aria-labelledby="group-data-title">
+          <h2 id="group-data-title">Dados do grupo</h2>
+          <div className="group-member-name"><GroupAvatar name={group.name} photo={group.photo_url} color={group.name.length} /><strong>{group.name}</strong></div>
+          {group.description && <p className="secondary">{group.description}</p>}
+          {group.is_responsible && <>
+            <button type="button" className="button button--secondary" onClick={() => { setCover(null); setName(group.name); setDescription(group.description); setEditing(true); setError('') }}>Editar nome e descrição</button>
+            <form className="group-cover-form" onSubmit={event => {
+              event.preventDefault()
+              if (cover) changeCover(() => updateGroupPhoto(id, cover), 'Foto do grupo atualizada.')
+            }}>
+              <label htmlFor="group-cover">Foto do grupo</label>
+              <input id="group-cover" ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="group-cover-hint" disabled={unavailable} onChange={event => setCover(event.target.files?.[0] ?? null)} />
+              <p id="group-cover-hint" className="secondary">Escolha JPEG, PNG ou WebP de até 5 MB.</p>
+              {cover && <p className="secondary">Arquivo selecionado: {cover.name}</p>}
+              <div className="group-actions"><button type="submit" className="button button--primary" disabled={!cover || unavailable}>Salvar foto</button>
+                {group.photo_url && <button type="button" className="button button--secondary group-danger-button" disabled={unavailable} onClick={() => {
+                  if (window.confirm('Remover a foto do grupo?')) changeCover(() => removeGroupPhoto(id), 'Foto do grupo removida.')
+                }}>Remover foto</button>}
+              </div>
+            </form>
+          </>}
+        </section>
+        {group.is_responsible &&
+          <section className="group-settings-card group-invite-settings" aria-labelledby="invites-title"><h2 id="invites-title">Convites</h2><p className="secondary">Links válidos por 7 dias. Copie e envie por sua conta.</p>
             <button type="button" className="button button--secondary" disabled={unavailable} onClick={() => void act(async () => { const result = await createGroupInvite(id); if (mounted.current) setNewInvite(result) }, 'Convite gerado. Copie o link abaixo.')}>Gerar convite</button>
             {newInvite && <div className="invite-copy"><label htmlFor="invite-url">Link do convite (guarde antes de sair)</label><input ref={inviteField} id="invite-url" readOnly value={newInvite.url} onFocus={event => event.target.select()} /><button type="button" className="button button--primary" onClick={() => void copy()}>Copiar convite</button></div>}
             {activeInvites.length === 0 ? <p>Nenhum convite ativo.</p> : <ul className="group-invites">{activeInvites.map(invite => <li key={invite.id}><span>Válido até {date(invite.expires_at)}</span><button type="button" className="button button--secondary group-danger-button" disabled={unavailable} onClick={() => {
               if (window.confirm('Revogar este convite? O link deixará de permitir entradas.')) void act(async () => { await revokeGroupInvite(id, invite.id); if (mounted.current && newInvite?.id === invite.id) setNewInvite(null) }, 'Convite revogado.')
             }}>Revogar<span className="sr-only"> convite de {date(invite.created_at)}</span></button></li>)}</ul>}
             {pastInvites.length > 0 && <details className="group-invite-history"><summary>Convites anteriores ({pastInvites.length})</summary><ul className="group-invites">{pastInvites.map(invite => <li key={invite.id}><span>Convite de {date(invite.created_at)} · {invite.status === 'expired' ? 'Expirado' : 'Revogado'}</span></li>)}</ul></details>}
-          </section>
-        </>}
-        <section className="group-danger-zone" aria-labelledby="group-exit-title"><h3 id="group-exit-title">Saída{group.is_responsible ? ' e encerramento' : ''}</h3>
+          </section>}
+        <section className="group-settings-card group-danger-zone" aria-labelledby="group-exit-title"><h2 id="group-exit-title">Saída e encerramento</h2>
           {group.is_responsible && group.members.length > 1 && <p id="owner-leave-hint" className="secondary">O responsável não pode sair enquanto houver outros membros. Você pode encerrar o grupo com confirmação.</p>}
           <div className="group-actions"><button type="button" className="button button--secondary group-danger-button" disabled={unavailable || (group.is_responsible && group.members.length > 1)} aria-describedby={group.is_responsible && group.members.length > 1 ? 'owner-leave-hint' : undefined} onClick={() => {
             if (window.confirm(group.is_responsible ? 'Sair e encerrar este grupo sem outros membros?' : 'Sair do grupo? Você perderá acesso e seus compartilhamentos serão retirados. Treinos pessoais serão preservados.')) void act(() => leaveGroup(id), 'Você saiu do grupo.', true)
@@ -261,7 +294,7 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
             if (window.confirm('Encerrar “' + group.name + '”? Todos perderão acesso e os convites serão revogados. Treinos pessoais serão preservados.')) void act(() => closeGroup(id), 'Grupo encerrado. Treinos pessoais preservados.', true)
           }}>Encerrar grupo</button>}</div>
         </section>
-      </section>}
+      </div>}
     </>}
   </section>
 }

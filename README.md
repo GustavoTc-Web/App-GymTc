@@ -26,9 +26,9 @@ Meus treinos separa Fichas de Progresso. Lista resumida, detalhes/editor própri
 
 ## Grupos privados
 
-A área **Grupos** usa cartões compactos e abre o nome/descrição do grupo como cabeçalho, com **Atividades**, **Membros** e **Configurações** separados. Edição e convites ficam em Configurações conforme permissão; anteriores ficam recolhidos. Permite criar/editar grupos, consultar membros, copiar convites com confirmação de entrada, sair, remover membros e encerrar como responsável. Convites expiram em 7 dias, podem ser revogados e têm somente hash salvo. Concluir treino não publica nada: **Compartilhar conclusão** exige escolher um grupo e confirmar. Só nome de exibição e data ficam visíveis, sem fichas/cargas/histórico. O autor pode retirar sua publicação; saída/remoção retira compartilhamentos desse grupo, preservando treinos pessoais.
+A área **Grupos** reúne **Feed**, **Classificação** e **Membros**. **Fazer check-in** permite publicar uma foto, vincular um treino próprio concluído ou combinar os dois, com legenda opcional. Concluir um treino continua exigindo consentimento separado para compartilhar. O feed só é acessível a membros e não inclui fichas, cargas, séries ou histórico pessoal. A classificação conta dias distintos no mês em São Paulo, inclui membros com zero e mantém empates.
 
-A migração **challenges/0001_initial** só adiciona tabelas. Configure `APP_PUBLIC_ORIGIN=http://localhost:5173` no ambiente de desenvolvimento (padrão do Compose); links usam essa origem. **Localhost não permite que amigos acessem o notebook pela internet.** Não houve deploy. As duas entregas são separadas: ajustes do modal/carga no PR #5 e grupos em branch/PR dependentes dele. Veja [docs/groups.md](docs/groups.md) para modelos, API, atualização e roteiro com três contas.
+Em **Configurações**, o responsável administra a foto do grupo, nome, descrição e convites. Convites anteriores ficam recolhidos. A migração `challenges.0002` preserva os compartilhamentos existentes. Consulte o [contrato de Grupos e o roteiro de validação](frontend/GROUPS-INTEGRATION.md) e a [configuração Wi-Fi do APK](docs/android-development.md).
 
 ## Requisitos e versões
 
@@ -95,7 +95,7 @@ O `.env` local e os segredos não são versionados. Somente as variáveis necess
 
 ## Atualizar uma instalação existente
 
-Preserve o `.env`, o banco e os volumes. A atualização atual acrescenta o campo opcional de foto em `accounts/0002_user_photo`, além das tabelas de grupos em `challenges/0001_initial`; as migrações existentes de usuários, catálogo, fichas e sessões são preservadas e aplicadas na ordem. Nenhum exercício, arquivo, carga, sessão ou status de mídia é convertido. Pillow foi adicionado com versão/hashes fixados; o rebuild instala essa dependência. Enquanto o PR #5 estiver aberto, a branch de grupos depende dele; detalhes em [docs/groups.md](docs/groups.md). Com Docker Desktop iniciado, execute na raiz:
+Preserve o `.env`, o banco e os volumes. A migração `challenges.0002` adiciona dados de check-in e fotos aos grupos existentes. As migrações são aplicadas em ordem e os arquivos e registros existentes são preservados. Com Docker Desktop iniciado, execute na raiz:
 
 ```powershell
 docker compose build backend frontend

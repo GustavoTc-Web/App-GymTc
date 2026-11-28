@@ -4,14 +4,16 @@
 
 Na pasta `frontend` da worktree, execute `npm ci` e `npm run dev -- --host 127.0.0.1 --port 5178`. Abra `http://127.0.0.1:5178/groups-preview.html`. Abra **Clube do Ferro** para ver publicações e o ranking de exemplo. A prévia não precisa de autenticação ou Django. Mídias escolhidas, publicações e remoções ficam em memória e são descartadas ao recarregar. A página de prévia é exclusiva do servidor Vite de desenvolvimento.
 
-No app autenticado, **Vincular treino** usa a lista paginada de sessões concluídas da própria pessoa. A publicação sem foto ou legenda usa `POST /api/groups/{group_id}/activity/` com `{ "session_id": 42 }`. O feed e a remoção seguem os endpoints atuais. O app aguarda a confirmação da API antes de mostrar sucesso. Foto, legenda e classificação mensal ficam na prévia até a integração abaixo.
+No app autenticado, abra `/#/grupos` e escolha um grupo. **Fazer check-in** permite selecionar foto, vincular um treino concluído da própria pessoa ou fazer as duas coisas. O app aguarda a confirmação da API antes de mostrar sucesso e preserva o formulário se o envio falhar.
 
-## Contrato proposto para o Django
+## API e persistência
 
-- **Publicação.** Amplie `POST /api/groups/{group_id}/activity/` para aceitar multipart com `photo`, `caption` e `session_id` opcionais. Exija foto ou sessão. Preserve o JSON atual para clientes que compartilham só a sessão. Use a pessoa autenticada e confirme participação ativa e propriedade da sessão concluída, caso vinculada. Limites propostos para alinhar com o formulário: JPEG, PNG ou WebP até 5 MB e legenda até 500 caracteres. Valide o conteúdo do arquivo no servidor e ofereça uma URL de leitura protegida pela associação ao grupo.
-- **Dia e unicidade.** Grave o dia do treino em `America/Sao_Paulo` com base no início da sessão. Para foto sem sessão, use o dia da publicação. Imponha unicidade de pessoa, grupo e dia de treino de forma transacional. Responda `409` com `detail` em caso de repetição, inclusive em tentativas simultâneas. Defina a migração de atividades antigas com mais de uma ocorrência no dia. O total por dias distintos permite preservá-las no feed.
-- **Feed e remoção.** Mantenha a resposta paginada. Inclua `published_at`, `caption`, `photo_url`, `workout_linked` e, se disponível, `author_photo_url`. Para atividades antigas, preserve `display_name`, `completed_at` e `is_own`. Foto sem sessão terá `completed_at: null`. Exponha somente o indicador de conclusão para membros. Preserve a rota de remoção e autorize o autor no servidor, retirando a foto do acesso do grupo e descontando a publicação do ranking quando for aplicável.
-- **Classificação.** Sugestão de leitura em `GET /api/groups/{group_id}/ranking/?month=YYYY-MM`. Calcule dias distintos no mês inteiro, fora da paginação do feed. Retorne todos os membros atuais, inclusive com zero, em ordem por dias decrescentes, com posição de competição `1, 2, 2, 4`. Inclua nome, avatar autorizado opcional, quantidade de dias e posição. Confirme participação no grupo antes de retornar dados.
+- **Publicação.** `POST /api/groups/{group_id}/activity/` aceita multipart com `photo`, `caption` e `session_id`. Exige foto ou sessão própria concluída. Continua aceitando o JSON `{"session_id": 42}` para compartilhar só a sessão. A legenda tem até 500 caracteres.
+- **Dia e unicidade.** O dia de uma sessão é o de seu início em `America/Sao_Paulo`. Para foto avulsa, vale o dia da publicação. Foto e treino na mesma publicação contam como um dia. A API usa transação com bloqueio do grupo e uma restrição no banco para permitir um novo check-in por pessoa, grupo e dia. Uma nova publicação no mesmo dia recebe `409`. Repetir o envio da mesma sessão, sem foto ou legenda, retorna a publicação já existente.
+- **Atividades antigas.** A migração `challenges.0002` adiciona campos sem reescrever as atividades. O feed preserva todas as entradas, inclusive duplicatas no mesmo dia. A classificação deriva o dia dessas entradas da sessão e conta cada dia uma vez. Ao remover uma publicação, o dia continua contando se houver outra entrada naquele dia.
+- **Feed e privacidade.** A leitura continua paginada e exige participação ativa. Os campos `photo_url` e `author_photo_url` são URLs privadas. A resposta informa se há treino vinculado e quando foi concluído. Nome da ficha, IDs de sessões, exercícios, cargas e séries ficam no histórico pessoal. Só o autor pode remover o próprio post.
+- **Classificação.** `GET /api/groups/{group_id}/ranking/?month=YYYY-MM` considera todo o mês, inclui membros com zero e usa posições como `1, 2, 2, 4`. A leitura exige participação ativa.
+- **Fotos.** A saída é JPEG com orientação normalizada e metadados de origem removidos. O servidor valida JPEG, PNG ou WebP até 5 MB e 4096 px por lado. Cada grupo pode ter uma foto própria, alterada por `POST /api/groups/{group_id}/photo/` com um campo multipart `photo`, ou removida por `DELETE` na mesma rota. Ambas as operações exigem CSRF e o responsável. A foto de cada membro usa o arquivo de perfil já salvo, sem recorte adicional. As três rotas de imagem verificam a participação no grupo a cada leitura e impedem cache compartilhado ou persistente. Os arquivos usam o volume de mídia existente, fora de uma rota estática pública.
 
 Exemplo de publicação com foto e treino, usando a sessão e o CSRF já exigidos pelas escritas:
 
@@ -34,6 +36,7 @@ session_id=42
   "is_own": true,
   "caption": "Treino feito",
   "photo_url": "/api/groups/7/activity/61/photo/",
+  "author_photo_url": null,
   "workout_linked": true
 }
 ```
@@ -52,4 +55,28 @@ Exemplo de resposta da classificação para `month=2026-11`:
 }
 ```
 
-No APK físico, use o Wi-Fi configurado para abrir o app autenticado e conferir seleção da sessão, confirmação do servidor e remoção. Em build de desenvolvimento, abra a página de prévia para testar galeria e câmera do WebView, incluindo permissões, cancelamento e a retomada do formulário após voltar do seletor nativo.
+## Teste local e APK
+
+Aplique as migrações com o Compose antes de subir esta versão. Mantenha o nome do projeto Compose e a configuração Wi-Fi do [guia Android](../docs/android-development.md) para reutilizar a base e as mídias locais. O APK de desenvolvimento serve a interface do Vite pela rede Wi-Fi. Mantenha o endereço da LAN e a porta que foram gravados no APK; o navegador e o WebView enviam os cookies de sessão e CSRF pela mesma origem que serve o frontend.
+
+No PowerShell, use a configuração base da worktree e o arquivo Wi-Fi e o `.env` já usados pela instalação local. Ajuste os caminhos se o clone estiver em outra pasta. O valor de `IRON_BOOK_WIFI_IP` deve corresponder ao endereço do notebook gravado no APK.
+
+```powershell
+$root = 'C:\Users\gusta\Desktop\App-GymTc'
+$tree = Join-Path $root '.local\worktrees\groups-real-check-ins'
+$docker = 'C:\Users\gusta\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe'
+$env:IRON_BOOK_WIFI_IP = '192.168.15.162'
+$compose = @('compose', '-p', 'gymtc', '--env-file', "$root\.env", '-f', "$tree\compose.yaml", '-f', "$root\compose.android-dev.yaml")
+& $docker @compose build backend frontend
+& $docker @compose up -d db
+& $docker @compose run --rm backend python manage.py migrate --noinput
+& $docker @compose up -d backend frontend
+```
+
+No computador, abra `http://localhost:5173/#/grupos`. No celular, conectado ao mesmo Wi-Fi, teste `http://192.168.15.162:5173/api/health/` no navegador, então reabra o APK existente. O projeto Compose `gymtc` reaproveita os volumes atuais e só o Vite é acessível pelo Wi-Fi.
+
+1. Abra **Grupos**, entre no grupo e publique uma foto com legenda e treino concluído opcional.
+2. Recarregue como outro membro e confira a publicação e a foto. Em outra sessão autenticada, sem participação, tente abrir o mesmo endereço da foto e confirme o bloqueio.
+3. Confira **Classificação**, troque de mês e remova a publicação pela conta autora. Confira a contagem após recarregar.
+4. Em **Membros**, confira a foto de perfil e as iniciais. Como responsável, troque e remova a foto do grupo em **Configurações**. Confira a capa no cabeçalho e na lista.
+5. No APK, confira galeria, câmera, permissões, cancelamento e retorno ao formulário. O seletor nativo depende do Android e do WebView do aparelho.

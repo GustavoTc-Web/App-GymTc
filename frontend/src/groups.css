@@ -160,7 +160,25 @@
 .checkin-session-option span { color: var(--color-text-secondary); font-size: 13px; }
 .checkin-error { margin: 12px 0 0; }
 .checkin-footer { justify-content: flex-end; margin-top: 14px; }
-.checkin-availability { margin: 0 0 12px; }
+.group-settings-heading .group-text-button { margin-bottom: 12px; }
+.group-settings-heading > p { margin: 4px 0 0; }
+.group-settings-content { display: grid; gap: 12px; margin-top: 16px; }
+.group-settings-card {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #354961;
+  border-radius: 16px;
+  background: #172438;
+}
+.group-hub .group-settings-card > h2, .group-settings-card > p { margin: 0; }
+.group-settings-card .group-member-name { display: flex; align-items: center; gap: 10px; }
+.group-cover-form { display: grid; gap: 6px; max-width: 100%; min-width: 0; }
+.group-cover-form p { margin: 0; font-size: 13px; }
+.group-cover-form input { max-width: 100%; min-width: 0; }
+.group-settings-card :is(.group-invites, .group-invite-history, .invite-copy) { width: 100%; min-width: 0; }
 .group-demo-label { border: 1px solid #48809d; border-radius: 999px; color: var(--color-accent-hover); padding: 4px 10px; font-size: 12px; }
 
 @media (min-width: 650px) {
