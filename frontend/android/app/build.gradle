@@ -1,5 +1,7 @@
 apply plugin: 'com.android.application'
 
+def betaDebug = providers.environmentVariable('IRON_BOOK_BETA_ORIGIN').orElse('').get() != ''
+
 android {
     namespace = "app.ironbook.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -17,6 +19,13 @@ android {
         }
     }
     buildTypes {
+        debug {
+            manifestPlaceholders = [ironBookCleartext: betaDebug ? 'false' : 'true']
+            if (betaDebug) {
+                applicationIdSuffix ".beta"
+                versionNameSuffix "-beta"
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

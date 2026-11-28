@@ -23,5 +23,9 @@ fi
 cd frontend/android
 sed -i 's/\r$//' gradlew
 bash ./gradlew --no-daemon --max-workers=2 assembleDebug
-cp app/build/outputs/apk/debug/app-debug.apk /out/Iron-Book-debug.apk
+artifact="Iron-Book-debug.apk"
+if [ -n "${IRON_BOOK_BETA_ORIGIN:-}" ]; then
+  artifact="Iron-Book-beta-debug.apk"
+fi
+cp app/build/outputs/apk/debug/app-debug.apk "/out/$artifact"
 cp "$HOME/.android/debug.keystore" /out/debug.keystore

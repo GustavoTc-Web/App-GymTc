@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: iron-book-beta
+    runtime: docker
+    plan: starter
+    region: virginia
+    branch: feat/iron-book-online-beta
+    autoDeployTrigger: "off"
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/
+    disk:
+      name: iron-book-media
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: iron-book-beta-db
+          property: connectionString
+      - key: DJANGO_EMAIL_HOST
+        sync: false
+      - key: DJANGO_EMAIL_HOST_USER
+        sync: false
+      - key: DJANGO_EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DJANGO_DEFAULT_FROM_EMAIL
+        sync: false
+      - key: DJANGO_EMAIL_PORT
+        value: "587"
+      - key: DJANGO_EMAIL_USE_TLS
+        value: "true"
+
+databases:
+  - name: iron-book-beta-db
+    region: virginia
+    plan: 0.1c-256mb
+    ipAllowList: []
+    diskSizeGB: 1
+    version: "17"

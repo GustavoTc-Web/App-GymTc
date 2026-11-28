@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -12,7 +12,8 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
 # Opt-in local. A política de mídia também exige DEBUG; não publica rascunhos em produção.
 ALLOW_PENDING_DEMONSTRATIONS = os.environ.get("DJANGO_ALLOW_PENDING_DEMONSTRATIONS", "false").lower() == "true"
-APP_PUBLIC_ORIGIN = os.environ.get("APP_PUBLIC_ORIGIN", "").rstrip("/")
+render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+APP_PUBLIC_ORIGIN = os.environ.get("APP_PUBLIC_ORIGIN", f"https://{render_hostname}" if render_hostname else "").rstrip("/")
 if APP_PUBLIC_ORIGIN:
     origin = urlsplit(APP_PUBLIC_ORIGIN)
     if origin.scheme not in ("http", "https") or not origin.netloc or origin.path or origin.query or origin.fragment or origin.username or origin.password:
@@ -106,9 +107,24 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
+database_url = os.environ.get("DATABASE_URL")
+if database_url:
+    try:
+        connection = urlsplit(database_url)
+        if connection.scheme not in {"postgresql", "postgres"} or not (connection.hostname and connection.username and connection.password and connection.path[1:]):
+            raise ValueError
+        database = {
+            "NAME": unquote(connection.path[1:]),
+            "USER": unquote(connection.username),
+            "PASSWORD": unquote(connection.password),
+            "HOST": connection.hostname,
+            "PORT": connection.port or 5432,
+            "OPTIONS": {"connect_timeout": 5, "sslmode": os.environ.get("POSTGRES_SSLMODE", "require")},
+        }
+    except ValueError:
+        raise ImproperlyConfigured("Configure a URL PostgreSQL interna do serviço de hospedagem.") from None
+else:
+    database = {
         "NAME": os.environ["POSTGRES_DB"],
         "USER": os.environ["POSTGRES_USER"],
         "PASSWORD": os.environ["POSTGRES_PASSWORD"],
@@ -116,7 +132,7 @@ DATABASES = {
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         "OPTIONS": {"connect_timeout": 5},
     }
-}
+DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", **database}}
 
 # Este valor deve existir antes da primeira migração de auth/admin.
 AUTH_USER_MODEL = "accounts.User"
