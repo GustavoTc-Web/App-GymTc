@@ -75,8 +75,8 @@ class GroupTests(TestCase):
     def test_members_see_minimum_details_no_email_or_private_history(self):
         result = self.client_for(self.member).get(self.url("group-detail", self.group.pk))
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(set(result.json()), {"id", "name", "description", "is_responsible", "members"})
-        self.assertEqual(set(result.json()["members"][0]), {"id", "display_name", "is_responsible"})
+        self.assertEqual(set(result.json()), {"id", "name", "description", "is_responsible", "photo_url", "members"})
+        self.assertEqual(set(result.json()["members"][0]), {"id", "display_name", "is_responsible", "photo_url"})
         self.assertNotIn("email", str(result.json()))
         session = self.session(self.owner)
         self.assertEqual(self.client_for(self.member).get(reverse("workouts:session-detail", args=[session.pk])).status_code, 404)
@@ -236,7 +236,8 @@ class GroupTests(TestCase):
         self.assertFalse(GroupActivity.objects.exists())
         result = self.share(session)
         self.assertEqual(result.status_code, 201)
-        self.assertEqual(set(result.data), {"id", "display_name", "completed_at", "is_own"})
+        self.assertEqual(set(result.data), {"id", "display_name", "completed_at", "published_at", "is_own", "caption",
+                                            "photo_url", "author_photo_url", "workout_linked"})
         self.assertEqual(result.data["display_name"], "João")
         self.assertEqual(self.share(session).status_code, 200)
         self.assertEqual(GroupActivity.objects.count(), 1)

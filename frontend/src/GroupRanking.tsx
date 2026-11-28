@@ -13,7 +13,7 @@ function shiftMonth(key: string, step: number) {
 
 export default function GroupRanking({ groupId, load, version, describeError }: {
   groupId: number
-  load?: GroupPreview['ranking']
+  load: GroupPreview['ranking']
   version: number
   describeError: (failure: unknown) => string
 }) {
@@ -22,7 +22,6 @@ export default function GroupRanking({ groupId, load, version, describeError }: 
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (!load) return
     let active = true
     setRows(null)
     setError('')
@@ -36,12 +35,11 @@ export default function GroupRanking({ groupId, load, version, describeError }: 
   return <section className="group-ranking" aria-labelledby="ranking-title">
     <div className="group-ranking-heading">
       <div><h2 id="ranking-title">Classificação mensal</h2><p className="group-ranking-month" aria-live="polite">{label}</p></div>
-      {load && <div className="group-ranking-controls">
+      <div className="group-ranking-controls">
         <button type="button" className="button button--secondary" aria-label="Mês anterior" onClick={() => setMonth(current => shiftMonth(current, -1))}>‹</button>
         <button type="button" className="button button--secondary" aria-label="Próximo mês" disabled={month >= monthKey()} onClick={() => setMonth(current => shiftMonth(current, 1))}>›</button>
-      </div>}
+      </div>
     </div>
-    {!load ? <p className="group-empty">A classificação mensal aguarda integração.</p> : <>
       <p className="group-ranking-rule">Um check-in por pessoa, por dia de treino neste grupo.</p>
       {!rows && !error && <p role="status">Carregando classificação…</p>}
       {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" onClick={() => setAttempt(current => current + 1)}>Tentar novamente</button></div>}
@@ -53,6 +51,5 @@ export default function GroupRanking({ groupId, load, version, describeError }: 
           <span className="ranking-days"><strong>{row.check_in_days}</strong> {row.check_in_days === 1 ? 'dia' : 'dias'}</span>
         </li>)}
       </ol>)}
-    </>}
   </section>
 }

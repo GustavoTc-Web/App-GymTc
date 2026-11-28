@@ -1,6 +1,6 @@
 # Grupos privados de amigos
 
-**Atualização de interface, 15/11/2026:** cartões compactos e áreas Atividades/Membros/Configurações, com edição própria e convites anteriores recolhidos. Modelos/permissões abaixo permanecem. A branch feat/groups-navigation depende do PR #8 (fichas/progresso), que depende de #7 (perfil), #6 e #5. Veja [experience-reorganization.md](experience-reorganization.md) para comandos e roteiro da sequência completa.
+Para check-ins com foto, classificação mensal, fotos dos membros e capa do grupo, consulte o [contrato atual e o roteiro de validação](../frontend/GROUPS-INTEGRATION.md). As regras de convites, participação, administração e saída descritas aqui continuam em vigor.
 
 ## Entregas e dependência
 
@@ -45,11 +45,11 @@ Sair ou ser removido apaga a participação e **somente os compartilhamentos des
 
 Concluir treino não publica nada. Após concluir aparece **Compartilhar conclusão**; a mesma ação está nos detalhes privados de um treino concluído no histórico. A pessoa precisa abrir o formulário, escolher **um dos próprios grupos** e pressionar **Confirmar compartilhamento**. Sessões antigas também exigem essa escolha individual; nenhuma é compartilhada em massa ou automaticamente. A sessão deve pertencer à pessoa e estar concluída; em andamento/cancelada é recusada.
 
-O grupo recebe apenas `{id, display_name, completed_at, is_own}`: um identificador da publicação, o nome de exibição, a data de conclusão e a indicação para mostrar a ação de remover. Não recebe e-mail, nome da ficha, ID da sessão, duração, exercícios, séries, cargas ou histórico navegável. Nome vazio de conta antiga usa **Participante**, nunca o e-mail. O nome é copiado no momento do consentimento; alterar o perfil não modifica publicações anteriores. A lista usa 20 atividades por página, ordenadas pelo compartilhamento mais recente. O autor pode retirar o próprio compartilhamento em Grupos; o responsável não pode remover a publicação de outro diretamente, mas pode remover o membro. Recompartilhar após retirar exige nova confirmação.
+O feed inclui o nome de exibição, a data da publicação, a indicação de treino concluído quando vinculado e o conteúdo escolhido para o check-in. E-mail, nome da ficha, ID da sessão, duração, exercícios, séries, cargas e histórico continuam privados. Nome vazio de conta antiga usa **Participante**. O nome é copiado no momento do consentimento e a foto de perfil reflete a versão atual. A lista usa 20 atividades por página. O autor pode retirar o próprio post. O responsável pode remover um membro, o que também retira as publicações dessa pessoa. Recompartilhar após retirar exige nova confirmação.
 
 ## API e caminho pela interface
 
-Todas as rotas abaixo ficam sob `/api/groups/` e exigem sessão; **todo POST/PATCH exige CSRF real**. Não há exclusão definitiva pela API.
+Todas as rotas abaixo ficam sob `/api/groups/` e exigem sessão. Escritas exigem CSRF. O encerramento preserva o registro do grupo.
 
 | Método / caminho | Operação |
 | --- | --- |
@@ -61,8 +61,11 @@ Todas as rotas abaixo ficam sob `/api/groups/` e exigem sessão; **todo POST/PAT
 | POST `<id>/invites/<invite_id>/revoke/` | Revogar somente convite desse grupo |
 | POST `invitation/preview/` / `invitation/accept/` | Prévia / confirmação; corpo `{token}` |
 | GET `<id>/activity/?page=1` | Atividades paginadas, somente membros |
-| POST `<id>/activity/` | Compartilhar explicitamente; corpo `{session_id}` |
+| POST `<id>/activity/` | Publicar check-in por multipart ou compartilhar explicitamente com JSON `{session_id}` |
 | POST `<id>/activity/<activity_id>/remove/` | Retirar publicação própria desse grupo |
+| GET `<id>/ranking/?month=YYYY-MM` | Classificação de membros por dias no mês |
+| POST / DELETE `<id>/photo/` | Atualizar ou remover a foto do grupo como responsável |
+| GET `<id>/photo/<version>/`, `<id>/members/<user_id>/photo/<version>/`, `<id>/activity/<activity_id>/photo/` | Ler as fotos do grupo, do membro ou da publicação, com participação verificada |
 
 As demais ações POST recebem `{}`. `Groups.tsx` controla carregamento, formulários, prévia/confirmação, convites, membros e paginação. `ShareCompletion.tsx` controla o consentimento individual a partir de `Training.tsx`. `api.ts` pede CSRF novo e envia cookie de sessão na mesma origem via proxy Vite. `challenges/urls.py` escolhe a view; `views.py` verifica participação/responsabilidade e autoria da sessão; os serializers limitam campos; a transação grava os modelos. A resposta mínima volta ao React. A navegação para Grupos mantém o treino montado em painel oculto, preservando rascunho e salvamento automático. Modal/demonstrações continuam em portal independente.
 
@@ -72,8 +75,6 @@ Preserve alterações locais e `.env`. Com Docker Desktop aberto, na raiz:
 
 ```powershell
 git fetch origin
-git switch feat/private-friend-groups
-git pull --ff-only
 docker compose config --quiet
 docker compose build backend frontend
 docker compose up -d db
@@ -106,4 +107,4 @@ Use dados seus de teste, sem editar o catálogo/GIFs normais. Use perfis/janelas
 6. Pelo Insomnia, mantenha cookie jar: GET `/api/auth/csrf/`; copie `csrfToken` para `X-CSRFToken`, faça login POST e busque **novo token** após login. Use o mesmo cookie jar nos endpoints acima. Envie tokens de convite somente no JSON. Remova o cabeçalho/cookie CSRF em cada escrita: 403, sem mudança. Não compartilhe exports com cookies, senhas ou convites.
 7. Desktop e largura aproximada de 390 px: Tab/Shift+Tab com foco visível, labels de nome/descrição/grupo, confirmação/cancelamento, copiar e fallback manual. Simule falha de conexão: campos devem permanecer e Tentar novamente deve funcionar. Durante um treino, alterne Grupos/Exercícios/Meus treinos sem perder séries. GIF deve alternar Reproduzir/Parar animação, mostrar Animação parada, fechar no topo/Escape e devolver foco; vídeo deve parar ao fechar.
 
-Resultados realmente executados e limites do navegador estão em [validation.md](validation.md). Não foram implementados chat, ranking, desafios, notificações, uploads de grupo, gráficos ou acesso público.
+Resultados históricos estão em [validation.md](validation.md). A classificação mensal e as fotos foram adicionadas na integração de check-ins. Consulte [GROUPS-INTEGRATION.md](../frontend/GROUPS-INTEGRATION.md) para o roteiro atual.

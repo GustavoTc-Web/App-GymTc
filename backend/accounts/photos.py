@@ -14,14 +14,15 @@ logger = logging.getLogger(__name__)
 MAX_PHOTO_BYTES = 3 * 1024 * 1024
 
 
-def prepare_photo(upload, crop=None):
+def prepare_photo(upload, crop=None, *, max_bytes=MAX_PHOTO_BYTES, max_edge=512):
     if Path(upload.name).suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
         raise ValidationError({"photo": "Use uma imagem JPEG, PNG ou WebP."})
-    if not 0 < upload.size <= MAX_PHOTO_BYTES:
-        raise ValidationError({"photo": "A foto deve ter no máximo 3 MB."})
-    raw = upload.read(MAX_PHOTO_BYTES + 1)
-    if len(raw) > MAX_PHOTO_BYTES:
-        raise ValidationError({"photo": "A foto deve ter no máximo 3 MB."})
+    size_error = {"photo": f"A foto deve ter no máximo {max_bytes // (1024 * 1024)} MB."}
+    if not 0 < upload.size <= max_bytes:
+        raise ValidationError(size_error)
+    raw = upload.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValidationError(size_error)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -47,7 +48,7 @@ def prepare_photo(upload, crop=None):
                             and 0 <= x <= width - size and 0 <= y <= height - size):
                         raise ValidationError({"photo": "O enquadramento deve ficar dentro da imagem, com zoom de até 4 vezes."})
                     normalized = normalized.crop((x, y, x + size, y + size))
-                normalized.thumbnail((512, 512))
+                normalized.thumbnail((max_edge, max_edge))
                 output = BytesIO()
                 normalized.save(output, format="JPEG", quality=85)
         return ContentFile(output.getvalue(), name=f"{uuid.uuid4().hex}.jpg")

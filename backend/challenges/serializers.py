@@ -5,6 +5,8 @@ class StrictSerializer(serializers.Serializer):
     def to_internal_value(self, data):
         if isinstance(data, dict) and set(data) - set(self.fields):
             raise serializers.ValidationError({"non_field_errors": ["Envie somente os campos indicados para esta operação."]})
+        if hasattr(data, "getlist") and any(len(data.getlist(field)) != 1 for field in data):
+            raise serializers.ValidationError({"non_field_errors": ["Envie cada campo uma única vez."]})
         return super().to_internal_value(data)
 
 
@@ -18,7 +20,18 @@ class InviteInput(StrictSerializer):
 
 
 class ShareInput(StrictSerializer):
-    session_id = serializers.IntegerField(min_value=1)
+    session_id = serializers.IntegerField(min_value=1, required=False)
+    caption = serializers.CharField(max_length=500, allow_blank=True, required=False, default="")
+    photo = serializers.FileField(required=False)
+
+    def validate(self, attrs):
+        if "session_id" not in attrs and "photo" not in attrs:
+            raise serializers.ValidationError("Escolha uma foto ou vincule um treino concluído.")
+        return attrs
+
+
+class GroupPhotoInput(StrictSerializer):
+    photo = serializers.FileField()
 
 
 def validated(serializer_class, data, **kwargs):

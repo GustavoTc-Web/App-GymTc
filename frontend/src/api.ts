@@ -279,7 +279,7 @@ export function getExerciseDemonstration(id: number, signal: AbortSignal) {
   return request<Demonstration>(`exercises/${id}/demonstration/`, { signal })
 }
 
-export type FriendGroup = { id: number; name: string; description: string; is_responsible: boolean }
+export type FriendGroup = { id: number; name: string; description: string; is_responsible: boolean; photo_url?: string | null }
 export type GroupMember = { id: number; display_name: string; is_responsible: boolean; photo_url?: string | null }
 export type GroupDetail = FriendGroup & { members: GroupMember[] }
 export type GroupInvite = { id: number; created_at: string; expires_at: string; status: 'active' | 'expired' | 'revoked' }
@@ -306,3 +306,33 @@ export function acceptInvitation(token: string) { return write<FriendGroup>('POS
 export function getGroupActivity(id: number, page = 1, signal?: AbortSignal) { return request<ActivityPage>(`groups/${id}/activity/?page=${page}`, { signal }) }
 export function shareCompletion(id: number, sessionId: number) { return write<GroupActivity>('POST', `groups/${id}/activity/`, { session_id: sessionId }) }
 export function removeGroupShare(id: number, activityId: number) { return write<{ detail: string }>('POST', `groups/${id}/activity/${activityId}/remove/`, {}) }
+
+async function uploadGroupForm<T>(path: string, body: FormData) {
+  const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
+  return request<T>(path, { method: 'POST', body, headers: { 'X-CSRFToken': csrfToken } })
+}
+
+export function publishGroupCheckIn(id: number, draft: import('./groupTypes').CheckInDraft) {
+  const path = `groups/${id}/activity/`
+  if (!draft.photo) return write<GroupActivity>('POST', path, { session_id: draft.sessionId, caption: draft.caption })
+  const body = new FormData()
+  body.set('photo', draft.photo)
+  body.set('caption', draft.caption)
+  if (draft.sessionId !== null) body.set('session_id', String(draft.sessionId))
+  return uploadGroupForm<GroupActivity>(path, body)
+}
+
+export async function getGroupRanking(id: number, month: string) {
+  const data = await request<{ month: string; results: import('./groupTypes').RankingRow[] }>(
+    `groups/${id}/ranking/?month=${encodeURIComponent(month)}`,
+  )
+  return data.results
+}
+
+export function updateGroupPhoto(id: number, photo: File) {
+  const body = new FormData()
+  body.set('photo', photo)
+  return uploadGroupForm<FriendGroup>(`groups/${id}/photo/`, body)
+}
+
+export function removeGroupPhoto(id: number) { return write<FriendGroup>('DELETE', `groups/${id}/photo/`, {}) }

@@ -5,7 +5,6 @@ import type { CheckInDraft } from './groupTypes'
 
 type Props = {
   groupName: string
-  acceptsPhoto: boolean
   sessions: (signal: AbortSignal, page: number) => Promise<PageResult<SessionSummary>>
   onPublish: (draft: CheckInDraft) => Promise<unknown>
   onPublished: () => void
@@ -17,7 +16,7 @@ function sessionLabel(session: SessionSummary) {
   return new Date(session.ended_at ?? session.started_at).toLocaleString('pt-BR', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-export default function GroupCheckIn({ groupName, acceptsPhoto, sessions, onPublish, onPublished, onCancel, describeError }: Props) {
+export default function GroupCheckIn({ groupName, sessions, onPublish, onPublished, onCancel, describeError }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [photoReady, setPhotoReady] = useState(false)
@@ -105,7 +104,6 @@ export default function GroupCheckIn({ groupName, acceptsPhoto, sessions, onPubl
     <form onSubmit={submit} aria-busy={busy}>
       <fieldset className="form-fields" disabled={busy}>
         <legend className="sr-only">Conteúdo da publicação</legend>
-        {acceptsPhoto ? <>
           <div className={`checkin-photo${photoUrl ? ' checkin-photo--with-image' : ''}`}>
             {photoUrl && <img src={photoUrl} alt="Prévia da foto do check-in" onLoad={() => setPhotoReady(true)} onError={() => { setPhotoReady(false); setPhotoError('Não foi possível abrir esta foto. Escolha outra imagem.') }} />}
             <div className="checkin-photo-actions">
@@ -120,7 +118,6 @@ export default function GroupCheckIn({ groupName, acceptsPhoto, sessions, onPubl
           <div className="field checkin-caption"><label htmlFor="checkin-caption">Legenda <span>(opcional)</span></label>
             <textarea id="checkin-caption" rows={2} maxLength={500} value={caption} onChange={event => setCaption(event.target.value)} placeholder="Como foi o treino?" />
           </div>
-        </> : <p className="secondary checkin-availability">Compartilhe um treino concluído. Foto e legenda aguardam integração.</p>}
         <div className="checkin-session-choice">
           {linked && <div className="checkin-linked"><strong>{linked.workout_name}</strong><span>{sessionLabel(linked)}</span></div>}
           <div className="checkin-photo-actions">
