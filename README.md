@@ -26,7 +26,7 @@ Meus treinos separa Fichas de Progresso. Lista resumida, detalhes/editor própri
 
 ## Grupos privados
 
-A área **Grupos** reúne **Feed**, **Classificação** e **Membros**. **Fazer check-in** permite publicar uma foto, vincular um treino próprio concluído ou combinar os dois, com legenda opcional. Concluir um treino continua exigindo consentimento separado para compartilhar. O feed só é acessível a membros e não inclui fichas, cargas, séries ou histórico pessoal. A classificação conta dias distintos no mês em São Paulo, inclui membros com zero e mantém empates.
+A área **Grupos** reúne **Feed**, **Classificação** e **Membros**. **Fazer check-in** publica uma imagem da galeria ou da câmera, com legenda opcional, mesmo para quem ainda não tem treinos cadastrados. A ação de compartilhar um treino concluído continua disponível a partir do treino. O feed só é acessível a membros e não inclui fichas, cargas, séries ou histórico pessoal. A classificação conta dias distintos no mês em São Paulo, inclui membros com zero e mantém empates.
 
 Em **Configurações**, o responsável administra a foto do grupo, nome, descrição e convites. Convites anteriores ficam recolhidos. A migração `challenges.0002` preserva os compartilhamentos existentes. Consulte o [contrato de Grupos e o roteiro de validação](frontend/GROUPS-INTEGRATION.md) e a [configuração Wi-Fi do APK](docs/android-development.md).
 

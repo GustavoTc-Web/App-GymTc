@@ -313,13 +313,10 @@ async function uploadGroupForm<T>(path: string, body: FormData) {
 }
 
 export function publishGroupCheckIn(id: number, draft: import('./groupTypes').CheckInDraft) {
-  const path = `groups/${id}/activity/`
-  if (!draft.photo) return write<GroupActivity>('POST', path, { session_id: draft.sessionId, caption: draft.caption })
   const body = new FormData()
   body.set('photo', draft.photo)
   body.set('caption', draft.caption)
-  if (draft.sessionId !== null) body.set('session_id', String(draft.sessionId))
-  return uploadGroupForm<GroupActivity>(path, body)
+  return uploadGroupForm<GroupActivity>(`groups/${id}/activity/`, body)
 }
 
 export async function getGroupRanking(id: number, month: string) {

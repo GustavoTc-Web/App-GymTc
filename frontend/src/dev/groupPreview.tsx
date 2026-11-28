@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ApiError } from '../api'
-import type { GroupActivity, GroupDetail, GroupMember, PageResult, SessionSummary } from '../api'
+import type { GroupActivity, GroupDetail, GroupMember, PageResult } from '../api'
 import type { GroupPreview } from '../groupTypes'
 import Groups from '../Groups'
 import '../styles.css'
@@ -53,15 +53,6 @@ function previewService(): GroupPreview {
     })
   })
 
-  const sessions: SessionSummary[] = ['Push · Peito e tríceps', 'Pernas', 'Pull · Costas e bíceps'].map((name, index) => {
-    const at = index === 0 ? now.toISOString() : onRecentDay(index === 1 ? 2 : 3)
-    return {
-      id: 101 + index, source_workout: index + 1, workout_name: name, status: 'completed',
-      started_at: new Date(Date.parse(at) - 45 * 60_000).toISOString(),
-      ended_at: at, duration_seconds: 2700, revision: 1,
-    }
-  })
-
   function group(id: number) {
     const result = groups.find(item => item.id === id)
     if (!result) throw new ApiError(404, { detail: 'Grupo de exemplo não encontrado.' })
@@ -80,18 +71,14 @@ function previewService(): GroupPreview {
       const pageData = paginate(sorted, page, 4)
       return { ...pageData, results: pageData.results.map(({ day: _day, memberId: _memberId, ...post }) => post) }
     },
-    async sessions(_signal, page) { return paginate(sessions, page, 2) },
     async publish(id, draft) {
       group(id)
-      const session = sessions.find(item => item.id === draft.sessionId)
       const published = new Date().toISOString()
-      const trainingDay = dayOf(session?.started_at ?? published)
-      if (!draft.photo && !session) throw new ApiError(400, { detail: 'Escolha uma foto ou vincule um treino.' })
+      const trainingDay = dayOf(published)
       if (posts.get(id)!.some(item => item.memberId === me.id && item.day === trainingDay)) {
         throw new ApiError(409, { detail: 'Você já fez check-in neste grupo nesse dia de treino.' })
       }
-      const photo = draft.photo ? URL.createObjectURL(draft.photo) : null
-      add(id, me, trainingDay, published, draft.caption, session?.ended_at ?? null, photo)
+      add(id, me, trainingDay, published, draft.caption, null, URL.createObjectURL(draft.photo))
     },
     async remove(id, activityId) {
       group(id)

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { ActivityPage } from './api'
 
-export function GroupAvatar({ name, photo, color }: { name: string; photo?: string | null; color: number }) {
+export function GroupAvatar({ name, photo, color, profile = false }: { name: string; photo?: string | null; color: number; profile?: boolean }) {
   const [failed, setFailed] = useState<string | null>(null)
   const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase('pt-BR')
-  return <span className={`group-avatar group-avatar--${color % 4}`} aria-hidden="true">
+  return <span className={`group-avatar group-avatar--${color % 4}${profile ? ' group-avatar--profile' : ''}`} aria-hidden="true">
     {photo && photo !== failed ? <img src={photo} alt="" onError={() => setFailed(photo)} /> : initials || 'IB'}
   </span>
 }

@@ -14,7 +14,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from accounts.photos import prepare_photo
-from workouts.models import WorkoutSession
+from workouts.models import Workout, WorkoutSession
 from .models import GroupActivity, GroupMembership, PrivateGroup
 
 
@@ -114,6 +114,20 @@ class CheckInTests(TestCase):
                 self.assertEqual(self.write(self.member_client, route, data).status_code, expected)
         self.assertFalse(GroupActivity.objects.exists())
 
+    def test_png_check_in_without_any_workouts(self):
+        self.assertFalse(Workout.objects.filter(owner=self.member).exists())
+        self.assertFalse(WorkoutSession.objects.filter(owner=self.member).exists())
+        result = self.write(self.member_client, self.url("activities"), {"photo": photo(), "caption": "Treino de perna"})
+        self.assertEqual(result.status_code, 201, result.data)
+        post = self.owner_client.get(self.url("activities")).json()["results"][0]
+        self.assertEqual(post["caption"], "Treino de perna")
+        self.assertIsNone(post["completed_at"])
+        self.assertFalse(post["workout_linked"])
+        self.assertEqual(self.owner_client.get(post["photo_url"]).status_code, 200)
+        self.assertEqual(self.outsider_client.get(post["photo_url"]).status_code, 404)
+        rows = self.owner_client.get(self.url("ranking")).json()["results"]
+        self.assertEqual([(row["member_id"], row["check_in_days"]) for row in rows], [(self.member.pk, 1), (self.owner.pk, 0)])
+
     def test_member_photo_matches_saved_profile_and_cover_is_owner_only(self):
         cropped = prepare_photo(photo(), crop={"crop_x": 30, "crop_y": 0, "crop_size": 60})
         self.member.photo.save(cropped.name, cropped)
@@ -121,6 +135,11 @@ class CheckInTests(TestCase):
                       if member["id"] == self.member.pk)
         self.assertEqual(b"".join(self.owner_client.get(avatar).streaming_content), Path(self.member.photo.path).read_bytes())
         self.assertEqual(self.outsider_client.get(avatar).status_code, 404)
+        owner_photo = prepare_photo(photo(), crop={"crop_x": 0, "crop_y": 0, "crop_size": 60})
+        self.owner.photo.save(owner_photo.name, owner_photo)
+        owner_avatar = next(member["photo_url"] for member in self.member_client.get(self.url("group-detail")).json()["members"]
+                            if member["id"] == self.owner.pk)
+        self.assertEqual(b"".join(self.member_client.get(owner_avatar).streaming_content), Path(self.owner.photo.path).read_bytes())
         cover_url = self.url("group-photo")
         self.assertEqual(self.owner_client.post(cover_url, {"photo": photo()}, format="multipart").status_code, 403)
         self.assertEqual(self.write(self.member_client, cover_url, {"photo": photo()}).status_code, 403)
