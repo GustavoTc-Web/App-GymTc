@@ -125,22 +125,10 @@ textarea:hover:enabled { border-color: var(--color-text-secondary); }
 .unavailable { color: var(--color-warning); font-size: 14px; }
 .workout-actions .button { flex: 1; }
 .workout-actions .button { flex-basis: 120px; }
-.workout-editor { padding-top: 8px; }
-.workout-editor > h2 { margin-top: 0; }
 .planned-items { margin-bottom: 24px; }
 .prescription-fields { display: grid; gap: 12px; }
 .prescription-fields .field { margin: 0 0 8px; min-width: 0; }
-.workout-editor .planned-items { gap: 8px; }
-.workout-editor .workout-plan-item { padding: 10px 12px; }
-.workout-plan-summary { margin: 0 0 6px; }
-.workout-plan-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.workout-plan-actions .button { padding: 6px 8px; min-height: 44px; min-width: 44px; font-size: .875rem; }
-.workout-plan-item .prescription-fields:not([hidden]) { margin-top: 12px; }
-.workout-plan-item .prescription-fields[hidden] { display: none; }
 .planned-item input { background: var(--color-background); }
-.exercise-picker { margin-top: 32px; border-top: 1px solid var(--color-border); padding-top: 24px; }
-.exercise-picker summary { cursor: pointer; min-height: 48px; padding: 10px 0; color: var(--color-accent); font-weight: 650; }
-.catalog-add { width: 100%; margin-top: 20px; }
 fieldset:disabled .button { background: var(--color-disabled); color: var(--color-text-secondary); }
 .session-runner { border: 1px solid var(--color-accent); padding: 20px; border-radius: 16px; margin-bottom: 32px; }
 .session-set { min-width: 0; padding: 12px; margin: 16px 0; border: 1px solid var(--color-border); border-radius: 12px; }

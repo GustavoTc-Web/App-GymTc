@@ -58,14 +58,19 @@ const before = JSON.stringify({ exercises, metadata })
 for (const picker of [false, true]) {
   const html = renderToStaticMarkup(createElement(ExerciseGroups, {
     exercises, metadata, filtered: true, selectionDisabled: false, onSessionExpired() {},
-    ...(picker ? { onSelect() {} } : {}),
+    ...(picker ? { onSelect() {}, selectedIds: [2] } : {}),
   }))
   assert.equal((html.match(/class="exercise-row"/g) || []).length, 2)
   assert.equal((html.match(/>Ver execução<\/button>/g) || []).length, 2)
-  assert.equal((html.match(/>Adicionar<\/button>/g) || []).length, picker ? 2 : 0)
+  assert.equal((html.match(/Selecionar<\/button>/g) || []).length, picker ? 2 : 0)
   assert(html.includes('Demonstração ainda não cadastrada'))
   assert(html.includes('Peito') && html.includes('Costas'))
-  if (picker) assert(html.indexOf('>Adicionar</button>') < html.indexOf('>Ver execução</button>'))
+  if (picker) {
+    assert(html.indexOf('Selecionar</button>') < html.indexOf('>Ver execução</button>'))
+    assert(html.includes('aria-pressed="false" aria-label="Selecionar Padrão de teste · Halteres"'))
+    assert(html.includes('aria-pressed="true" aria-label="Selecionar Sem mídia · Barra"'))
+    assert(html.includes('class="exercise-selection-order" aria-hidden="true">1</span>'))
+  } else assert(!html.includes('aria-pressed'))
 }
 assert.equal(JSON.stringify({ exercises, metadata }), before)
 // Guardas de regressão do contrato do modal; não simulam foco ou reprodução.

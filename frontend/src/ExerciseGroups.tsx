@@ -6,10 +6,10 @@ type Section = { value: string; label: string; groups: Group[] }
 
 type Props = {
   exercises: Exercise[]; metadata: ExerciseMetadata; filtered: boolean
-  onSelect?: (exercise: Exercise) => void; selectionDisabled: boolean; onSessionExpired: () => void
+  onSelect?: (exercise: Exercise) => void; selectedIds?: number[]; selectionDisabled: boolean; onSessionExpired: () => void
 }
 
-export default function ExerciseGroups({ exercises, metadata, filtered, onSelect, selectionDisabled, onSessionExpired }: Props) {
+export default function ExerciseGroups({ exercises, metadata, filtered, onSelect, selectedIds = [], selectionDisabled, onSessionExpired }: Props) {
   const groups = new Map<string, Group>(metadata.muscle_groups.map(choice => [choice.value, { ...choice, exercises: [] }]))
   for (const exercise of exercises) {
     // Keep legacy/unknown classifications visible too; never drop a catalog row.
@@ -32,14 +32,21 @@ export default function ExerciseGroups({ exercises, metadata, filtered, onSelect
   const countLabel = (count: number) => `${count} ${count === 1 ? 'exercício' : 'exercícios'}`
   function rows(group: Group) {
     return group.exercises.length === 0 ? <p className="secondary group-empty">Nenhum exercício ativo neste grupo.</p> : <ul className="exercise-list exercise-list--compact">
-      {group.exercises.map(exercise => <li key={exercise.id} className="exercise-row">
-        <div className="exercise-info"><h3>{exercise.name}</h3><p className="secondary">{exercise.equipment_label}</p></div>
-        <div className="exercise-row-actions">
-          {onSelect && <button type="button" className="button button--secondary" disabled={selectionDisabled}
-            onClick={() => onSelect(exercise)} aria-label={`Adicionar ${exercise.name} à ficha`}>Adicionar</button>}
-          <DemonstrationButton exercise={exercise} onSessionExpired={onSessionExpired} />
-        </div>
-      </li>)}
+      {group.exercises.map(exercise => {
+        const position = selectedIds.indexOf(exercise.id) + 1
+        return <li key={exercise.id} className="exercise-row">
+          <div className="exercise-info"><h3>{exercise.name}</h3><p className="secondary">{exercise.equipment_label}</p></div>
+          <div className="exercise-row-actions">
+            {onSelect && <button type="button" className="button button--secondary" disabled={selectionDisabled}
+              aria-pressed={position > 0} aria-label={`Selecionar ${exercise.name} · ${exercise.equipment_label}`}
+              onClick={() => onSelect(exercise)}>
+              {position > 0 && <span className="exercise-selection-order" aria-hidden="true">{position}</span>}
+              Selecionar
+            </button>}
+            <DemonstrationButton exercise={exercise} onSessionExpired={onSessionExpired} />
+          </div>
+        </li>
+      })}
     </ul>
   }
 

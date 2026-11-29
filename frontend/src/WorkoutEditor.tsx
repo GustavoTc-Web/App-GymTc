@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import ExerciseCatalog from './ExerciseCatalog'
+import WorkoutExercisePicker from './WorkoutExercisePicker'
 import { ApiError, isSessionExpired, saveWorkout } from './api'
 import type { Exercise, Workout } from './api'
 import { newRequestKey } from './newRequestKey'
+import './workout-editor.css'
 
 type DraftItem = {
   key: string
@@ -31,6 +32,7 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
   })))
   const [saving, setSaving] = useState(false)
   const [openGoal, setOpenGoal] = useState<string | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [error, setError] = useState('')
   const [added, setAdded] = useState('')
   const [dirty, setDirty] = useState(false)
@@ -53,14 +55,16 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  function add(exercise: Exercise) {
-    if (busy) return
+  function add(exercises: Exercise[]) {
+    if (busy || !exercises.length) return
     setDirty(true)
-    setItems(current => [...current, {
+    const additions = exercises.map(exercise => ({
       key: newRequestKey(), exercise: { ...exercise, is_active: true },
       sets: '3', repetitions_min: '8', repetitions_max: '12',
-    }])
-    setAdded(`${exercise.name} adicionado à ficha.`)
+    }))
+    setItems(current => [...current, ...additions])
+    setAdded(exercises.length === 1 ? '1 exercício adicionado à ficha.' : `${exercises.length} exercícios adicionados à ficha.`)
+    setPickerOpen(false)
   }
 
   function move(index: number, direction: number) {
@@ -125,26 +129,41 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
   }
 
   return <section aria-labelledby="workout-editor-title" className="workout-editor">
-    <h2 id="workout-editor-title" className="page-title" ref={title} tabIndex={-1}>{workout ? 'Editar treino' : 'Criar treino'}</h2>
-    {workout && !workout.is_active && <p className="notice notice--warning">Esta ficha está arquivada. Editar não a reativa.</p>}
-    <p className="secondary">Planeje sua ficha. É possível salvar sem exercícios e continuar depois.</p>
     <form onSubmit={save} aria-busy={saving}>
       <fieldset className="form-fields" disabled={busy}>
         <legend className="sr-only">Dados e exercícios da ficha</legend>
-        <div className="field">
-          <label htmlFor="workout-name">Nome do treino</label>
-          <input id="workout-name" name="name" required maxLength={100} value={name} onChange={event => { setName(event.target.value); setDirty(true) }} autoComplete="off" />
+        <div className="workout-editor-intro">
+          <h2 id="workout-editor-title" className="page-title" ref={title} tabIndex={-1}>{workout ? 'Editar treino' : 'Criar treino'}</h2>
+          {workout && !workout.is_active && <p className="notice notice--warning">Esta ficha está arquivada. Editar não a reativa.</p>}
+          <div className="field">
+            <label htmlFor="workout-name">Nome do treino</label>
+            <input id="workout-name" name="name" required maxLength={100} placeholder="Ex.: Push A" value={name} onChange={event => { setName(event.target.value); setDirty(true) }} autoComplete="off" />
+          </div>
+          <details className="workout-editor-description" open={Boolean(workout?.description)}>
+            <summary>{description ? 'Descrição' : 'Adicionar descrição'}</summary>
+            <div className="field">
+              <label className="sr-only" htmlFor="workout-description">Descrição (opcional)</label>
+              <textarea id="workout-description" name="description" rows={3} maxLength={5000} value={description}
+                placeholder="Descrição (opcional)" onChange={event => { setDescription(event.target.value); setDirty(true) }} />
+            </div>
+          </details>
+          <button type="button" className="button button--primary workout-picker-trigger" aria-haspopup="dialog" onClick={() => {
+            setAdded(''); setPickerOpen(true)
+          }}><span aria-hidden="true">+</span> Adicionar exercícios</button>
         </div>
-        <div className="field">
-          <label htmlFor="workout-description">Descrição (opcional)</label>
-          <textarea id="workout-description" name="description" rows={3} maxLength={5000} value={description} onChange={event => { setDescription(event.target.value); setDirty(true) }} />
+        <div className="workout-editor-exercises">
+          <h3>Exercícios da ficha</h3>
+          {items.length > 0 && <span className="secondary">{items.length} {items.length === 1 ? 'exercício' : 'exercícios'}</span>}
         </div>
-        <h3>Exercícios da ficha</h3>
-        {items.length === 0 && <p className="secondary">Nenhum exercício adicionado. Use o catálogo abaixo ou salve a ficha vazia.</p>}
+        {items.length === 0 && <p className="workout-editor-empty secondary">A ficha está vazia. Você pode salvá-la e adicionar exercícios depois.</p>}
+        <span className="sr-only" role="status">{added}</span>
+        {items.length > 0 &&
         <ol className="planned-items">
           {items.map((item, index) => <li key={item.key} className="planned-item workout-plan-item">
-            <p className="workout-plan-summary"><strong>{item.exercise.name}</strong> · {item.sets || '—'} × {item.repetitions_min || '—'}–{item.repetitions_max || '—'}</p>
-            {!item.exercise.is_active && <p className="notice notice--warning">Indisponível para novas inclusões. Este item pode ser mantido, ajustado ou removido.</p>}
+            <p className="workout-plan-summary"><span className="workout-plan-number" aria-hidden="true">{index + 1}.</span>
+              <span><strong>{item.exercise.name}</strong><span className="workout-plan-target"> · {item.sets || '—'} × {item.repetitions_min || '—'}–{item.repetitions_max || '—'}</span></span>
+            </p>
+            {!item.exercise.is_active && <p className="workout-plan-unavailable unavailable">Indisponível para novas inclusões.</p>}
             <div className="workout-plan-actions">
               <button type="button" className="button button--secondary" aria-expanded={openGoal === item.key} aria-controls={`goal-${item.key}`} onClick={() => setOpenGoal(current => current === item.key ? null : item.key)}>Ajustar meta<span className="sr-only"> de {item.exercise.name}, item {index + 1}</span></button>
               <button type="button" className="button button--secondary" disabled={index === 0} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para cima`} onClick={() => move(index, -1)}>↑</button>
@@ -159,19 +178,15 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
               </div>)}
             </div>
           </li>)}
-        </ol>
+        </ol>}
       </fieldset>
-      {error && <div ref={alert} className="notice notice--error" role="alert" tabIndex={-1}>{error}</div>}
-      <div className="workout-actions">
-        <button type="submit" className="button button--primary" disabled={busy}>{saving ? 'Salvando…' : 'Salvar treino'}</button>
+      {error && <div ref={alert} className="notice notice--error workout-editor-error" role="alert" tabIndex={-1}>{error}</div>}
+      <div className="workout-editor-footer">
         <button type="button" className="button button--secondary" disabled={busy} onClick={cancel}>Cancelar</button>
+        <button type="submit" className="button button--primary" disabled={busy}>{saving ? 'Salvando…' : 'Salvar treino'}</button>
       </div>
     </form>
-    <details className="exercise-picker">
-      <summary>Selecionar exercícios do catálogo</summary>
-      <p className="secondary">O mesmo exercício pode ser incluído mais de uma vez. Cada inclusão ocupa uma posição.</p>
-      <ExerciseCatalog onSessionExpired={onSessionExpired} onSelect={add} selectionDisabled={busy} />
-      {added && <p className="notice notice--success" role="status">{added}</p>}
-    </details>
+    {pickerOpen && <WorkoutExercisePicker disabled={busy} onSessionExpired={onSessionExpired}
+      onAdd={add} onClose={() => setPickerOpen(false)} />}
   </section>
 }
