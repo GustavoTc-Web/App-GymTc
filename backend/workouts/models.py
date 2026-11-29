@@ -70,6 +70,28 @@ class WorkoutExercise(models.Model):
         return f"{self.workout} — {self.position}: {self.exercise}"
 
 
+class WeeklyRoutine(models.Model):
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="weekly_routine")
+    name = models.CharField("nome", max_length=100)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(name__regex=r"\S"), name="weekly_routine_name_not_blank"),
+        ]
+
+
+class WeeklyRoutineDay(models.Model):
+    routine = models.ForeignKey(WeeklyRoutine, on_delete=models.CASCADE, related_name="days")
+    workout = models.ForeignKey(Workout, on_delete=models.CASCADE, related_name="routine_days")
+    weekday = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["routine", "weekday"], name="weekly_routine_unique_day"),
+            models.CheckConstraint(condition=models.Q(weekday__range=(1, 7)), name="weekly_routine_valid_day"),
+        ]
+
+
 class WorkoutSession(models.Model):
     class Status(models.TextChoices):
         IN_PROGRESS = "in_progress", "Em andamento"

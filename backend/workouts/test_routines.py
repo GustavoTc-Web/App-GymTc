@@ -1,0 +1,101 @@
+from datetime import datetime, timezone
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from exercises.models import Exercise
+from .models import WeeklyRoutine, WeeklyRoutineDay, Workout, WorkoutExercise
+
+
+class WeeklyRoutineTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(email="week@example.test")
+        cls.other = get_user_model().objects.create_user(email="other@example.test")
+        cls.push = Workout.objects.create(owner=cls.user, name="Push")
+        cls.pull = Workout.objects.create(owner=cls.user, name="Pull")
+        cls.foreign = Workout.objects.create(owner=cls.other, name="Privada")
+        press = Exercise.objects.create(name="Supino", muscle_group="chest", equipment="barbell")
+        row = Exercise.objects.create(name="Remada", muscle_group="back", equipment="dumbbell")
+        WorkoutExercise.objects.create(workout=cls.push, exercise=press, position=1, sets=3, repetitions_min=8, repetitions_max=12)
+        WorkoutExercise.objects.create(workout=cls.pull, exercise=row, position=1, sets=2, repetitions_min=6, repetitions_max=10)
+
+    def setUp(self):
+        self.url = reverse("workouts:routine")
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.client.force_login(self.user)
+        self.days = [self.push.pk, self.pull.pk, None, None, self.push.pk, None, None]
+        self.data = {"name": "PPL – Upper/Lower", "days": self.days}
+
+    def write(self, method, url, data):
+        token = self.client.get(reverse("accounts:csrf")).json()["csrfToken"]
+        return getattr(self.client, method)(url, data, format="json", HTTP_X_CSRFTOKEN=token)
+
+    def test_week_is_persisted_monday_first_and_rest_is_null(self):
+        with patch("django.utils.timezone.now", return_value=datetime(2026, 11, 24, 1, tzinfo=timezone.utc)):
+            self.assertEqual(self.client.get(self.url).json(), {"routine": None, "today": 1})
+            result = self.write("put", self.url, {**self.data, "name": "  PPL – Upper/Lower  "})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json(), {"routine": self.data, "today": 1})
+            response = self.client.get(self.url)
+            self.assertEqual(response.json(), result.json())
+            self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(WeeklyRoutineDay.objects.count(), 3)
+        self.assertEqual(self.write("put", self.url, {"name": "Descanso", "days": [None] * 7}).status_code, 200)
+        self.assertEqual(WeeklyRoutine.objects.count(), 1)
+        self.assertFalse(WeeklyRoutineDay.objects.exists())
+
+    def test_auth_csrf_and_other_accounts(self):
+        self.assertEqual(APIClient().get(self.url).status_code, 403)
+        self.assertEqual(self.client.put(self.url, self.data, format="json").status_code, 403)
+        self.assertEqual(self.write("put", self.url, self.data).status_code, 200)
+        self.client.force_login(self.other)
+        self.assertIsNone(self.client.get(self.url).json()["routine"])
+        self.assertEqual(self.write("put", self.url, self.data).status_code, 400)
+        self.assertFalse(WeeklyRoutine.objects.filter(owner=self.other).exists())
+
+    def test_validation_and_failed_transaction_preserve_the_entire_week(self):
+        self.assertEqual(self.write("put", self.url, self.data).status_code, 200)
+        for invalid in [
+            {**self.data, "days": self.days[:-1]},
+            {**self.data, "days": [0] * 7},
+            {**self.data, "days": [self.foreign.pk] * 7},
+            {**self.data, "name": "   "},
+            {**self.data, "owner": self.other.pk},
+        ]:
+            self.assertEqual(self.write("put", self.url, invalid).status_code, 400)
+        with patch.object(WeeklyRoutineDay.objects, "bulk_create", side_effect=RuntimeError("falha de teste")):
+            failed = self.write("put", self.url, {"name": "Mudança", "days": [self.push.pk] * 7})
+            self.assertEqual(failed.status_code, 500)
+        self.assertEqual(self.client.get(self.url).json()["routine"], self.data)
+
+    def test_start_uses_selected_workout_and_edit_preserves_session_and_progress(self):
+        self.assertEqual(self.write("put", self.url, self.data).status_code, 200)
+        workout_id = self.client.get(self.url).json()["routine"]["days"][1]
+        response = self.write("post", reverse("workouts:sessions"), {"workout_id": workout_id, "start_key": str(uuid4())})
+        self.assertEqual(response.status_code, 201, response.data)
+        session = response.json()
+        self.assertEqual(session["workout_name"], "Pull")
+        self.assertEqual([item["exercise_name"] for item in session["exercises"]], ["Remada"])
+        detail = reverse("workouts:session-detail", args=[session["id"]])
+        logged_set = {"id": session["exercises"][0]["sets"][0]["id"], "load_kg": "10", "repetitions": 8, "completed": True}
+        saved = self.write("put", detail, {"revision": session["revision"], "sets": [logged_set]})
+        self.assertEqual(saved.status_code, 200, saved.data)
+        result = self.write("post", detail, {"revision": saved.json()["revision"], "action": "completed"})
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(self.write("put", self.url, {"name": "Outra semana", "days": [None] * 7}).status_code, 200)
+        self.assertEqual(self.client.get(detail).json(), result.json())
+        history = self.client.get(reverse("workouts:workout-progress", args=[workout_id])).json()
+        self.assertTrue(any(session["id"] == result.json()["id"] for week in history["weeks"] for session in week["sessions"]))
+
+    def test_archiving_keeps_link_and_deleting_restores_rest_for_linked_days(self):
+        self.assertEqual(self.write("put", self.url, self.data).status_code, 200)
+        detail = reverse("workouts:detail", args=[self.push.pk])
+        self.assertEqual(self.write("patch", detail, {"is_active": False}).status_code, 200)
+        self.assertEqual(self.client.get(self.url).json()["routine"]["days"], self.days)
+        self.assertEqual(self.write("delete", detail, {}).status_code, 200)
+        self.assertEqual(self.client.get(self.url).json()["routine"]["days"], [None, self.pull.pk, None, None, None, None, None])

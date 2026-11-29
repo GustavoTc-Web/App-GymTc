@@ -61,7 +61,7 @@ export default function Training({ disabled, onSessionExpired }: Props) {
     setArea('fichas'); setRunning(true)
     if (!current) setAttempt(value => value + 1)
   }
-  return <div className={`training-space${area === 'progresso' ? ' training-space--progress' : ''}`}>
+  return <div className="training-space">
     <nav className="section-tabs training-tabs" aria-label="Meus treinos"><button type="button" className="button button--secondary" aria-pressed={area === 'fichas'} onClick={() => setArea('fichas')}>Fichas</button><button type="button" className="button button--secondary" aria-pressed={area === 'progresso'} onClick={() => { setArea('progresso'); setProgressOpened(true) }}>Progresso</button></nav>
     {loading && <p role="status">Verificando treino em andamento…</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button className="button button--secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div>}

@@ -16,6 +16,8 @@ O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envi
 
 ## Fichas e progresso
 
+Em **Meus treinos → Fichas**, **Rotina semanal** permite montar uma semana de segunda a domingo com fichas existentes, novas fichas ou dias de descanso. Ao abrir a rotina, o dia atual fica destacado. Você pode selecionar qualquer dia para iniciar sua ficha. Veja as regras, a migração e o roteiro no [guia da rotina semanal](docs/weekly-routine.md).
+
 No editor, cada exercício mostra sua meta resumida. Use **Ajustar meta** para abrir séries e repetições. Para compilar e testar o app Android na rede Wi-Fi, siga o [guia do APK de desenvolvimento](docs/android-development.md).
 
 Em **Progresso → Por ficha**, selecione a ficha e o período. **Últimas 4 semanas** inclui a atual e indica semanas sem registro. O agrupamento usa a data de início da sessão em `America/Sao_Paulo`, de segunda a domingo. Cada exercício mostra a primeira série concluída da sessão mais recente daquela semana em que ele foi realizado. A data e o número da sessão acompanham a referência. Abra **Ver sessões e séries** para consultar os registros da semana.

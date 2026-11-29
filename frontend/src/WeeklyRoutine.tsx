@@ -1,0 +1,224 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import WorkoutEditor from './WorkoutEditor'
+import { ApiError, getWeeklyRoutine, isSessionExpired, saveWeeklyRoutine } from './api'
+import type { WeeklyRoutine as Routine, Workout } from './api'
+import './weekly-routine.css'
+
+const weekdays = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
+const shortDays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+
+type Props = {
+  workouts: Workout[]
+  workoutsLoading: boolean
+  disabled: boolean
+  startDisabled: boolean
+  onStart: (workout: Workout) => void
+  onSessionExpired: () => void
+  onWorkoutCreated: (workout: Workout) => void
+  onEditingChange: (editing: boolean) => void
+}
+
+export default function WeeklyRoutine({
+  workouts, workoutsLoading, disabled, startDisabled, onStart, onSessionExpired, onWorkoutCreated, onEditingChange,
+}: Props) {
+  const [routine, setRoutine] = useState<Routine | null>(null)
+  const [today, setToday] = useState(0)
+  const [selected, setSelected] = useState(0)
+  const [draft, setDraft] = useState<Routine | null>(null)
+  const [createFor, setCreateFor] = useState<number | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const pending = useRef(false)
+  const mounted = useRef(true)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const name = useRef<HTMLInputElement>(null)
+  const focusDay = useRef<number | null>(null)
+  const dayInputs = useRef<(HTMLSelectElement | null)[]>([])
+  const byId = new Map(workouts.map(workout => [workout.id, workout]))
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError('')
+    void getWeeklyRoutine(controller.signal).then(result => {
+      if (controller.signal.aborted) return
+      setRoutine(result.routine)
+      setToday(result.today - 1)
+      setSelected(result.today - 1)
+    }).catch(failure => {
+      if (controller.signal.aborted) return
+      if (isSessionExpired(failure)) onSessionExpired()
+      else setError(failure instanceof ApiError ? failure.message : 'Não foi possível carregar a rotina.')
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [attempt, onSessionExpired])
+
+  useEffect(() => {
+    if (createFor !== null || draft === null || focusDay.current === null) return
+    dayInputs.current[focusDay.current]?.focus()
+    focusDay.current = null
+  }, [createFor, draft])
+
+  function edit() {
+    setDraft(routine ? { ...routine, days: [...routine.days] } : { name: '', days: Array(7).fill(null) })
+    setNotice('')
+    setError('')
+    onEditingChange(true)
+    // O campo é montado pela próxima renderização.
+    requestAnimationFrame(() => name.current?.focus())
+  }
+
+  function closeEditor() {
+    setDraft(null)
+    setError('')
+    onEditingChange(false)
+    requestAnimationFrame(() => heading.current?.focus())
+  }
+
+  function choose(day: number, workoutId: number | null) {
+    setDraft(current => current && { ...current, days: current.days.map((id, index) => index === day ? workoutId : id) })
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!draft || pending.current || disabled) return
+    setError('')
+    setNotice('')
+    if (!draft.name.trim()) { setError('Informe o nome da rotina.'); name.current?.focus(); return }
+    pending.current = true
+    setSaving(true)
+    try {
+      const result = await saveWeeklyRoutine({ ...draft, name: draft.name.trim() })
+      if (!mounted.current) return
+      setRoutine(result.routine)
+      setToday(result.today - 1)
+      setNotice('Rotina salva.')
+      closeEditor()
+    } catch (failure) {
+      if (!mounted.current) return
+      if (isSessionExpired(failure)) onSessionExpired()
+      else setError(failure instanceof ApiError
+        ? [failure.message, ...Object.values(failure.fields).flat()].join(' ')
+        : 'Não foi possível salvar. Suas escolhas continuam no formulário.')
+    } finally {
+      pending.current = false
+      if (mounted.current) setSaving(false)
+    }
+  }
+
+  if (createFor !== null) {
+    function returnToDay() {
+      focusDay.current = createFor
+      setCreateFor(null)
+    }
+    return <>
+      <p className="secondary">Nova ficha para {weekdays[createFor]}</p>
+      <WorkoutEditor workout={null} disabled={disabled} onSessionExpired={onSessionExpired}
+        onCancel={returnToDay} onSaved={workout => {
+          onWorkoutCreated(workout)
+          choose(createFor, workout.id)
+          setNotice(`Ficha “${workout.name}” adicionada a ${weekdays[createFor]}. Salve a rotina para confirmar.`)
+          returnToDay()
+        }} />
+    </>
+  }
+
+  if (draft) return <section className="weekly-routine" aria-labelledby="routine-editor-title">
+    <form onSubmit={save} aria-busy={saving}>
+      <fieldset className="form-fields" disabled={disabled || saving}>
+        <legend className="sr-only">Programação da semana</legend>
+        <h2 id="routine-editor-title" className="page-title">{routine ? 'Editar rotina semanal' : 'Criar rotina semanal'}</h2>
+        <div className="field">
+          <label htmlFor="routine-name">Nome da rotina</label>
+          <input id="routine-name" ref={name} required maxLength={100} value={draft.name}
+            onChange={event => setDraft({ ...draft, name: event.target.value })} />
+        </div>
+        <p className="secondary">Escolha uma ficha ou marque Descanso em cada dia. A programação se repete toda semana.</p>
+        {notice && <p role="status" className="notice notice--success">{notice}</p>}
+        <div className="routine-edit-days">
+          {weekdays.map((day, index) => <div className="routine-edit-day" key={day}>
+            <div className="field">
+              <label htmlFor={`routine-${index}`}>{day}</label>
+              <select id={`routine-${index}`} ref={element => { dayInputs.current[index] = element }}
+                value={draft.days[index] ?? ''} onChange={event => choose(index, event.target.value ? Number(event.target.value) : null)}>
+                <option value="">Descanso</option>
+                {draft.days[index] !== null && !byId.has(draft.days[index]) &&
+                  <option value={draft.days[index]}>Ficha indisponível</option>}
+                {workouts.map(workout => <option key={workout.id} value={workout.id}>{workout.name}{workout.is_active ? '' : ' (arquivada)'}</option>)}
+              </select>
+            </div>
+            <button type="button" className="button button--secondary" onClick={() => { setNotice(''); setCreateFor(index) }}>
+              Criar ficha<span className="sr-only"> para {day}</span>
+            </button>
+          </div>)}
+        </div>
+      </fieldset>
+      {error && <p role="alert" className="notice notice--error">{error}</p>}
+      <div className="routine-actions">
+        <button type="button" className="button button--secondary" disabled={saving} onClick={() => { setNotice(''); closeEditor() }}>Cancelar</button>
+        <button type="submit" className="button button--primary" disabled={disabled || saving}>{saving ? 'Salvando…' : 'Salvar rotina'}</button>
+      </div>
+    </form>
+  </section>
+
+  const selectedId = routine?.days[selected] ?? null
+  const workout = selectedId === null ? null : byId.get(selectedId)
+  return <section className="weekly-routine" aria-labelledby="weekly-routine-title">
+    <div className="routine-heading">
+      <div>
+        {routine && <p className="secondary">Rotina semanal</p>}
+        <h2 id="weekly-routine-title" className="page-title" ref={heading} tabIndex={-1}>{routine?.name ?? 'Rotina semanal'}</h2>
+      </div>
+      {!loading && !error && <button type="button" className={`button button--${routine ? 'secondary' : 'primary'}`}
+        disabled={disabled || workoutsLoading} onClick={edit}>{routine ? 'Editar rotina' : 'Criar rotina'}</button>}
+    </div>
+    {loading && <p role="status">Carregando rotina…</p>}
+    {error && <div role="alert"><p className="notice notice--error">{error}</p>
+      <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
+    </div>}
+    {notice && <p role="status" className="notice notice--success">{notice}</p>}
+    {routine && <>
+      <div className="routine-week" role="group" aria-label="Dias da semana">
+        {weekdays.map((day, index) => {
+          const id = routine.days[index]
+          const label = id === null ? 'Descanso' : byId.get(id)?.name ?? 'Ficha'
+          return <button key={day} type="button" className="routine-day" aria-pressed={index === selected}
+            aria-current={index === today ? 'date' : undefined} aria-controls="routine-day-training"
+            aria-label={`${day}, ${label}`} onClick={() => setSelected(index)}>
+            <strong>{shortDays[index]}</strong>
+            <span className="routine-day-plan">{id === null ? '–' : label}</span>
+            {index === today && <span className="routine-today" aria-hidden="true">Hoje</span>}
+          </button>
+        })}
+      </div>
+      <div className="routine-workout" id="routine-day-training" aria-labelledby="routine-day-title">
+        <div className="routine-workout-heading">
+          <div>
+            <p className="secondary">{weekdays[selected]}{selected === today && ' · Hoje'}</p>
+            <h3 id="routine-day-title">{workout?.name ?? (selectedId === null ? 'Descanso' : 'Ficha indisponível')}</h3>
+          </div>
+          {workout?.is_active && <button type="button" className="button button--primary"
+            disabled={disabled || startDisabled || !workout.items.length} onClick={() => onStart(workout)}>
+            Iniciar treino<span className="sr-only"> de {weekdays[selected]}</span>
+          </button>}
+        </div>
+        {workout && <>
+          {!workout.is_active && <p className="secondary">Ficha arquivada. Reative em Fichas para iniciar.</p>}
+          {!workout.items.length && <p className="secondary">Ficha vazia. Adicione exercícios em Fichas para iniciar.</p>}
+          {workout.items.length > 0 && <ol className="routine-exercises">{workout.items.map(item =>
+            <li key={item.id}><strong>{item.exercise.name}</strong><span className="secondary"> · {item.sets} × {item.repetitions_min}–{item.repetitions_max}</span></li>,
+          )}</ol>}
+        </>}
+      </div>
+    </>}
+  </section>
+}

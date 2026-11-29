@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import WeeklyRoutine from './WeeklyRoutine'
 import WorkoutEditor from './WorkoutEditor'
 import { ApiError, deleteWorkout, getWorkout, getWorkouts, isSessionExpired, setWorkoutActive } from './api'
 import type { Workout } from './api'
@@ -9,6 +10,7 @@ type Props = { disabled: boolean; onSessionExpired: () => void; onStart: (workou
 export default function Workouts({ disabled, onSessionExpired, onStart, startDisabled, onResume }: Props) {
   const [status, setStatus] = useState<'active' | 'archived'>('active')
   const [workouts, setWorkouts] = useState<Workout[]>([])
+  const [routineEditing, setRoutineEditing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -22,6 +24,7 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
   const lastAction = useRef<{ workout: Workout; kind: Action } | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const busy = busyId !== null || disabled
+  const visibleWorkouts = workouts.filter(workout => workout.is_active === (status === 'active'))
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { if (editor === null) title.current?.focus() }, [editor, detail?.id])
@@ -30,7 +33,7 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
     const controller = new AbortController()
     let active = true
     setLoading(true); setError(''); lastAction.current = null
-    void getWorkouts(status, controller.signal).then(result => { if (active) setWorkouts(result) }).catch(failure => {
+    void getWorkouts('all', controller.signal).then(result => { if (active) setWorkouts(result) }).catch(failure => {
       if (!active) return
       if (isSessionExpired(failure)) onSessionExpired()
       else setError(failure instanceof ApiError ? failure.message : 'Não foi possível carregar as fichas.')
@@ -41,7 +44,7 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
   async function action(workout: Workout, kind: Action) {
     if (pending.current || disabled) return
     if (kind === 'status' && workout.is_active && !window.confirm('Arquivar “' + workout.name + '”? A ficha e os itens serão preservados e poderão ser reativados.')) return
-    if (kind === 'delete' && !window.confirm('Excluir definitivamente a ficha “' + workout.name + '”? Somente a ficha e seus itens planejados serão excluídos. Sessões realizadas, séries, progresso e compartilhamentos serão preservados. Esta ação não pode ser desfeita.')) return
+    if (kind === 'delete' && !window.confirm('Excluir definitivamente a ficha “' + workout.name + '”? Seus itens planejados serão excluídos e os dias vinculados na rotina passam a ser Descanso. Sessões realizadas, séries, progresso e compartilhamentos serão preservados. Esta ação não pode ser desfeita.')) return
     pending.current = true; setBusyId(workout.id); setError(''); setSuccess(''); setDeleteBlocked(false)
     lastAction.current = { workout, kind }
     try {
@@ -103,12 +106,18 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
     {actions(detail, true)}
   </section>
 
-  return <section className="workout-manager" aria-labelledby="plans-title">
-    <div className="plans-toolbar"><h2 id="plans-title" className="page-title" ref={title} tabIndex={-1}>Fichas</h2>
-      <div className="field"><label htmlFor="workout-status">Consultar fichas</label><select id="workout-status" value={status} disabled={busy} onChange={event => { setStatus(event.target.value as 'active' | 'archived'); setSuccess('') }}><option value="active">Ativos</option><option value="archived">Arquivados</option></select></div>
-      <button type="button" className="button button--primary" disabled={busy} onClick={() => { setEditor('new'); setSuccess('') }}>Criar treino</button>
-    </div>
+  return <>
     {feedback}
-    <div aria-busy={loading}>{loading ? <p role="status">Carregando fichas…</p> : workouts.length === 0 ? !error && <p className="empty-state">{status === 'active' ? 'Nenhuma ficha ativa. Crie uma ou consulte Arquivados.' : 'Nenhuma ficha arquivada.'}</p> : <ul className="workout-list">{workouts.map(workout => <li className="workout-card workout-card--compact" key={workout.id}><h3>{workout.name}</h3><p className="secondary">{workout.is_active ? 'Ativa' : 'Arquivada'} · {workout.items.length} exercício(s)</p>{actions(workout)}</li>)}</ul>}</div>
-  </section>
+    <WeeklyRoutine workouts={workouts} workoutsLoading={loading} disabled={busy}
+      startDisabled={startDisabled || loading} onStart={workout => void action(workout, 'start')}
+      onSessionExpired={onSessionExpired} onEditingChange={setRoutineEditing}
+      onWorkoutCreated={workout => setWorkouts(current => [...current, workout].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')))} />
+    <section className="workout-manager" aria-labelledby="plans-title" hidden={routineEditing}>
+      <div className="plans-toolbar"><h2 id="plans-title" className="page-title" ref={title} tabIndex={-1}>Fichas</h2>
+        <div className="field"><label htmlFor="workout-status">Consultar fichas</label><select id="workout-status" value={status} disabled={busy} onChange={event => { setStatus(event.target.value as 'active' | 'archived'); setSuccess('') }}><option value="active">Ativos</option><option value="archived">Arquivados</option></select></div>
+        <button type="button" className="button button--primary" disabled={busy} onClick={() => { setEditor('new'); setSuccess('') }}>Criar treino</button>
+      </div>
+      <div aria-busy={loading}>{loading ? <p role="status">Carregando fichas…</p> : visibleWorkouts.length === 0 ? !error && <p className="empty-state">{status === 'active' ? 'Nenhuma ficha ativa. Crie uma ou consulte Arquivados.' : 'Nenhuma ficha arquivada.'}</p> : <ul className="workout-list">{visibleWorkouts.map(workout => <li className="workout-card workout-card--compact" key={workout.id}><h3>{workout.name}</h3><p className="secondary">{workout.is_active ? 'Ativa' : 'Arquivada'} · {workout.items.length} exercício(s)</p>{actions(workout)}</li>)}</ul>}</div>
+    </section>
+  </>
 }

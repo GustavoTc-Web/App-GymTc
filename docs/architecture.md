@@ -19,7 +19,7 @@ O navegador usa URL relativa. Os nomes `backend` e `db` são resolvidos pelos se
 | --- | --- | --- |
 | `accounts` | Identidade, usuários e autenticação web | Usuário existente, admin, endpoints de sessão, serializers e testes |
 | `exercises` | Catálogo e demonstrações atuais | Grupos visuais via metadados, mídia opcional no Admin, volume persistente e entrega autenticada sob demanda |
-| `workouts` | Fichas, execução e histórico privados | Workout, WorkoutExercise, WorkoutSession, SessionExercise, SessionSet; API, editor, registro e histórico |
+| `workouts` | Rotina semanal, fichas, execução e histórico privados | Workout, WorkoutExercise, WeeklyRoutine, WeeklyRoutineDay, WorkoutSession, SessionExercise, SessionSet |
 | `challenges` | Grupos privados e futuros desafios | PrivateGroup, GroupMembership, GroupInvite e GroupActivity; sessão/CSRF, convites e consentimento explícito |
 
 `config` contém configurações, rotas e saúde; não é uma camada genérica de negócio. As regras futuras devem ficar próximas de seus modelos e endpoints, extraindo funções quando houver uma necessidade concreta. Relações com usuários usarão `settings.AUTH_USER_MODEL`.
@@ -79,6 +79,8 @@ As escritas usam `transaction.atomic()` nas views. Atualização e arquivamento 
 O proprietário é sempre `request.user` na criação. Os payloads rejeitam campos extras; não se pode trocar owner, escrever no catálogo ou fornecer um ID global de item como alvo. Todas as buscas por ficha começam por `owner=request.user`; terceiros recebem 404. Itens recebidos precisam pertencer à própria ficha, mesmo que a outra ficha seja do mesmo usuário. Não existe API independente de escrita de itens nem DELETE de ficha. PATCH altera exclusivamente `is_active`; PUT salva nome/descrição e a lista completa de itens, inclusive vazia. Arquivar preserva os itens; editar uma ficha arquivada não a reativa.
 
 Leituras usam `prefetch_related` dos itens com `select_related("exercise")`, carregando as fichas e seus exercícios em duas consultas de dados. Sessão/CSRF e respostas sem cache seguem o fluxo existente. Os testes incluem login real entre módulos, isolamento de dois usuários, CSRF real, restrições de banco, troca de posições e falhas de gravação com rollback. Transações serializam escritas concorrentes, mas não mesclam edições de duas abas: a última gravação completa prevalece. Não há controle de revisão nesta etapa.
+
+`WeeklyRoutine` tem um proprietário único. `WeeklyRoutineDay` vincula um dia ISO (1–7) a uma ficha própria, com unicidade por rotina e dia. A ausência de vínculo representa descanso. A API grava a semana em uma transação, com bloqueio do usuário e das fichas vinculadas. O React usa as fichas já carregadas e o mesmo início de sessão, inclusive para dias diferentes do atual. [Contrato e roteiro da rotina semanal](weekly-routine.md)
 
 No React, `Workouts.tsx` lista fichas e controla abertura, arquivamento e reativação. `WorkoutEditor.tsx` preserva o rascunho durante erros, usa IDs existentes e envia posições conforme a ordem visual. O catálogo existente recebe uma função de seleção no editor; opções e filtros continuam vindo da API. Os formulários de ficha e de busca são separados, sem forms aninhados. O contrato e o roteiro com duas contas estão em `workouts.md`.
 

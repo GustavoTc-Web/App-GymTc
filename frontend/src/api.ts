@@ -179,8 +179,19 @@ export type WorkoutInput = {
   }[]
 }
 
-export function getWorkouts(status: 'active' | 'archived', signal: AbortSignal) {
+export function getWorkouts(status: 'active' | 'archived' | 'all', signal: AbortSignal) {
   return request<Workout[]>(`workouts/?status=${status}`, { signal })
+}
+
+export type WeeklyRoutine = { name: string; days: (number | null)[] }
+type WeeklyRoutineResponse = { routine: WeeklyRoutine | null; today: number }
+
+export function getWeeklyRoutine(signal: AbortSignal) {
+  return request<WeeklyRoutineResponse>('workouts/routine/', { signal })
+}
+
+export function saveWeeklyRoutine(data: WeeklyRoutine) {
+  return write<WeeklyRoutineResponse>('PUT', 'workouts/routine/', data)
 }
 
 export function getWorkout(id: number) {
