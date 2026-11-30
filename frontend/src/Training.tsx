@@ -69,7 +69,7 @@ export default function Training({ disabled, onSessionExpired }: Props) {
       {notice && <p className="notice notice--success" role="status">{notice}</p>}
       {completedId !== null && <ShareCompletion key={completedId} sessionId={completedId} onSessionExpired={onSessionExpired} />}
       {current && !running && <section className="current-workout" aria-label="Treino em andamento"><div><h2>Treino em andamento</h2><p>{current.workout_name} · {sessionDate(current.started_at)}</p></div><button type="button" className="button button--primary" disabled={disabled} onClick={resume}>Continuar treino</button></section>}
-      {current && <div hidden={!running}><button type="button" className="button button--secondary" onClick={() => setRunning(false)}>Voltar às fichas</button><SessionRunner key={current.id} session={current} disabled={disabled} onSessionExpired={onSessionExpired} onEnded={result => {
+      {current && <div hidden={!running}><SessionRunner key={current.id} session={current} disabled={disabled} onBack={() => setRunning(false)} onSessionExpired={onSessionExpired} onEnded={result => {
         setCurrent(null); setRunning(false)
         setCompletedId(result.status === 'completed' ? result.id : null)
         setNotice(result.status === 'completed' ? 'Treino concluído e salvo. Você pode consultá-lo em Progresso.' : 'Treino cancelado.')

@@ -87,7 +87,7 @@ export default function GroupCheckIn({ groupName, onPublish, onPublished, onCanc
               <input ref={cameraInput} type="file" aria-label="Foto da câmera" accept="image/*" capture="environment" hidden onChange={choosePhoto} />
               <button type="button" className="button button--secondary" onClick={() => gallery.current?.click()}>{photo ? 'Trocar foto' : 'Escolher da galeria'}</button>
               {camera && <button type="button" className="button button--secondary" onClick={() => cameraInput.current?.click()}>Usar câmera</button>}
-              {photo && <button type="button" className="group-text-button" onClick={() => { setPhoto(null); setPhotoError(''); setPhotoReady(false) }}>Remover foto</button>}
+              {photo && <button type="button" className="text-button" onClick={() => { setPhoto(null); setPhotoError(''); setPhotoReady(false) }}>Remover foto</button>}
             </div>
           </div>
           {photoError && <p role="alert" className="field-error">{photoError}</p>}

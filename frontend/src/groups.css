@@ -42,18 +42,6 @@
 .group-avatar--profile { border-radius: 50%; }
 .group-hub { min-width: 0; overflow-wrap: anywhere; }
 .group-hub-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
-.group-text-button {
-  border: 0;
-  padding: 4px 0;
-  background: transparent;
-  color: var(--color-accent-hover);
-  min-height: 44px;
-  cursor: pointer;
-  font-size: 14px;
-}
-.group-text-button:disabled { color: var(--color-muted); cursor: default; }
-.group-text-button:hover:enabled { text-decoration: underline; }
-.group-text-button[aria-pressed="true"] { text-decoration: underline; }
 .group-hub-header {
   display: grid;
   align-items: center;
@@ -154,7 +142,7 @@
 .checkin-caption textarea { resize: vertical; }
 .checkin-error { margin: 12px 0 0; }
 .checkin-footer { justify-content: flex-end; margin-top: 14px; }
-.group-settings-heading .group-text-button { margin-bottom: 12px; }
+.group-settings-heading .text-button { margin-bottom: 12px; }
 .group-settings-content { display: grid; gap: 12px; margin-top: 16px; max-width: 720px; }
 .group-settings-card {
   display: grid;

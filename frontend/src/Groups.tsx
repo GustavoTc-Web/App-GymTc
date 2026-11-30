@@ -241,12 +241,12 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
 
   return <section className="groups-page group-detail group-hub" aria-labelledby="group-detail-title" aria-busy={unavailable}>
     {inSettings ? <header className="group-settings-heading">
-      <button type="button" className="group-text-button" disabled={busy} onClick={() => selectTab('activities')}><span aria-hidden="true">‹</span> Voltar ao grupo</button>
+      <button type="button" className="text-button" disabled={busy} onClick={() => selectTab('activities')}><span aria-hidden="true">‹</span> Voltar ao grupo</button>
       <h1 id="group-detail-title" ref={title} tabIndex={-1} className="page-title">Configurações</h1>
     </header> : <>
     <div className="group-hub-top">
-      <button type="button" className="group-text-button" disabled={busy || composing} onClick={() => onBack()}><span aria-hidden="true">‹</span> Voltar aos grupos</button>
-      {group && !demo && <button type="button" className="group-text-button" disabled={busy || composing} onClick={() => selectTab('settings')}>Configurações</button>}
+      <button type="button" className="text-button" disabled={busy || composing} onClick={() => onBack()}><span aria-hidden="true">‹</span> Voltar aos grupos</button>
+      {group && !demo && <button type="button" className="text-button" disabled={busy || composing} onClick={() => selectTab('settings')}>Configurações</button>}
     </div>
     <header className="group-hub-header">
       <div className="group-hub-intro">
@@ -320,13 +320,13 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
               <div className="group-cover-actions">
                 {cover && <button type="submit" className="button button--primary" disabled={!coverReady || unavailable}>Salvar foto</button>}
                 <button type="button" className={cover ? 'button button--secondary' : 'button button--primary'} disabled={unavailable} onClick={() => coverInput.current?.click()}>{cover ? 'Trocar imagem' : 'Alterar foto do grupo'}</button>
-                {cover ? <button type="button" className="group-text-button" disabled={unavailable} onClick={resetCover}>Cancelar</button> :
-                  group.photo_url && <button type="button" className="group-text-button group-cover-remove" disabled={unavailable} onClick={() => {
+                {cover ? <button type="button" className="text-button" disabled={unavailable} onClick={resetCover}>Cancelar</button> :
+                  group.photo_url && <button type="button" className="text-button group-cover-remove" disabled={unavailable} onClick={() => {
                     if (window.confirm('Remover a foto do grupo?')) changeCover(() => removeGroupPhoto(id), 'Foto do grupo removida.')
                   }}>Remover foto</button>}
               </div>
             </form>
-            <button type="button" className="group-text-button" disabled={unavailable} onClick={() => { resetCover(); setName(group.name); setDescription(group.description); setEditing(true); setError('') }}>Editar nome e descrição</button>
+            <button type="button" className="text-button" disabled={unavailable} onClick={() => { resetCover(); setName(group.name); setDescription(group.description); setEditing(true); setError('') }}>Editar nome e descrição</button>
           </>}
         </section>
         {group.is_responsible &&

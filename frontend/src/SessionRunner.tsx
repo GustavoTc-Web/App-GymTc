@@ -5,7 +5,7 @@ import { ApiError, endWorkoutSession, getWorkoutSession, isSessionExpired, saveS
 import type { SetInput, WorkoutSession } from './api'
 
 type Draft = { id: number; load: string; repetitions: string; completed: boolean }
-type Props = { session: WorkoutSession; disabled: boolean; onSessionExpired: () => void; onEnded: (session: WorkoutSession) => void }
+type Props = { session: WorkoutSession; disabled: boolean; onBack: () => void; onSessionExpired: () => void; onEnded: (session: WorkoutSession) => void }
 
 function draftsFrom(session: WorkoutSession): Draft[] {
   return session.exercises.flatMap(exercise => exercise.sets.map(set => ({ id: set.id, load: set.load_kg ?? '', repetitions: set.repetitions?.toString() ?? '', completed: set.completed })))
@@ -26,7 +26,7 @@ function message(failure: unknown) {
   return [failure.message, ...Object.values(failure.fields).flat()].join(' ')
 }
 
-export default function SessionRunner({ session, disabled, onSessionExpired, onEnded }: Props) {
+export default function SessionRunner({ session, disabled, onBack, onSessionExpired, onEnded }: Props) {
   const { references, loading: referencesLoading, failed: referencesFailed, retry: retryReferences } = useLastPerformances(session.id, onSessionExpired)
   const [drafts, setDrafts] = useState(() => draftsFrom(session))
   const draftRef = useRef(drafts)
@@ -160,6 +160,7 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
 
   const byId = new Map(drafts.map(set => [set.id, set]))
   return <section className="session-runner" aria-labelledby="current-training">
+    <button type="button" className="text-button session-back" onClick={onBack}><span aria-hidden="true">‹</span> Voltar às fichas</button>
     <p className="eyebrow">TREINO EM ANDAMENTO</p>
     <h2 id="current-training">{session.workout_name}</h2>
     <p className="secondary">Início: {sessionDate(session.started_at)} · {drafts.filter(set => set.completed).length}/{drafts.length} séries marcadas</p>
