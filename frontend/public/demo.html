@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Iron Book</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      main {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(ellipse at 44% 35%, #2a3038 0%, #191d23 47%, #101216 100%);
+        overflow: hidden;
+      }
+      .phone {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        padding: 22px 8px 9px;
+        border: 1px solid #848990;
+        border-radius: 44px;
+        background: linear-gradient(115deg, #797e84, #30343a 8%, #1a1d20 43%, #44494f 73%, #202328 92%, #686d73);
+        box-shadow: inset 0 0 0 2px #181a1d, inset 1px 1px 3px 2px #adb0b455,
+                    0 18px 38px -10px #0009, 0 4px 9px #0006;
+        transform: translate(-50%, -50%) scale(var(--scale, 1));
+      }
+      .camera, .key { position: absolute; pointer-events: none; }
+      .camera {
+        top: 6px; left: 50%; transform: translateX(-50%);
+        width: 9px; height: 9px; border-radius: 50%;
+        background: radial-gradient(circle at 37% 33%, #8397b1, #24374d 18%, #101720 44%, #08090b 65%);
+        box-shadow: 0 0 0 2px #141619, 0 1px 1px 2px #888c903d;
+      }
+      .key {
+        width: 3px; border-radius: 2px;
+        background: linear-gradient(90deg, #212326, #74787e, #35393e);
+        box-shadow: 0 1px 2px #0009;
+      }
+      .volume { left: -4px; top: 151px; height: 45px; }
+      .volume-down { top: 204px; }
+      .power { right: -4px; top: 185px; height: 64px; }
+      iframe {
+        display: block;
+        border: 0;
+        border-radius: 33px;
+        background: #0f172a;
+        box-shadow: 0 0 0 3px #0d0e10, 0 0 0 4px #56595e;
+      }
+    </style>
+  </head>
+  <body>
+    <main aria-label="Demonstração do Iron Book em smartphone">
+      <div class="phone">
+        <span class="camera" aria-hidden="true"></span>
+        <span class="key volume" aria-hidden="true"></span>
+        <span class="key volume volume-down" aria-hidden="true"></span>
+        <span class="key power" aria-hidden="true"></span>
+        <iframe src="/#/meus-treinos" title="Aplicativo ao vivo" width="393" height="852"></iframe>
+      </div>
+    </main>
+    <script>
+      const stage = document.querySelector('main');
+      const phone = document.querySelector('.phone');
+      function fitPhone() {
+        const margin = Math.min(48, stage.clientWidth * 0.06, stage.clientHeight * 0.06);
+        const scale = Math.min(1, (stage.clientWidth - 2 * margin) / (phone.offsetWidth + 8),
+                                  (stage.clientHeight - 2 * margin) / phone.offsetHeight);
+        phone.style.setProperty('--scale', scale);
+      }
+      fitPhone();
+      new ResizeObserver(fitPhone).observe(stage);
+    </script>
+  </body>
+</html>

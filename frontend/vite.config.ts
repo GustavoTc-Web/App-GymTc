@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
       cors: false,
       proxy,
       // Facilita detectar alterações em bind mounts no Docker Desktop.
-      watch: { usePolling: true },
+      watch: { usePolling: true, ignored: ['**/android/**'] },
     },
     preview: { port: 5173, strictPort: true, proxy },
   }

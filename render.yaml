@@ -1,0 +1,29 @@
+previews:
+  generation: "off"
+
+services:
+  - type: web
+    name: iron-book-beta
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: feat/iron-book-online-beta
+    autoDeployTrigger: "off"
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_S3_ENDPOINT
+        sync: false
+      - key: SUPABASE_S3_REGION
+        sync: false
+      - key: SUPABASE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: SUPABASE_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: SUPABASE_MEDIA_BUCKET
+        value: iron-book-private

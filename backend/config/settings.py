@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -9,6 +10,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
+# Opt-in local. A política de mídia também exige DEBUG; não publica rascunhos em produção.
+ALLOW_PENDING_DEMONSTRATIONS = os.environ.get("DJANGO_ALLOW_PENDING_DEMONSTRATIONS", "false").lower() == "true"
+render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+APP_PUBLIC_ORIGIN = os.environ.get("APP_PUBLIC_ORIGIN", f"https://{render_hostname}" if render_hostname else "").rstrip("/")
+if APP_PUBLIC_ORIGIN:
+    origin = urlsplit(APP_PUBLIC_ORIGIN)
+    if origin.scheme not in ("http", "https") or not origin.netloc or origin.path or origin.query or origin.fragment or origin.username or origin.password:
+        raise ImproperlyConfigured("APP_PUBLIC_ORIGIN deve conter somente esquema, host e porta opcional.")
+    if not DEBUG and origin.scheme != "https":
+        raise ImproperlyConfigured("APP_PUBLIC_ORIGIN exige HTTPS fora do desenvolvimento.")
 if not SECRET_KEY or SECRET_KEY == "SUBSTITUA_POR_UMA_CHAVE_ALEATORIA":
     raise ImproperlyConfigured("Defina DJANGO_SECRET_KEY no ambiente.")
 
@@ -25,6 +36,19 @@ CSRF_TRUSTED_ORIGINS = [
 
 # Cookies restritos ao host atual. Em produção (DEBUG=false), exigem HTTPS.
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
+PASSWORD_RESET_TIMEOUT = 60 * 60
+PASSWORD_RESET_EMAIL_ENABLED = True
+EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend")
+DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "Iron Book <no-reply@localhost>")
+EMAIL_HOST = os.environ.get("DJANGO_EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("DJANGO_EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("DJANGO_EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("DJANGO_EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("DJANGO_EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_USE_SSL = os.environ.get("DJANGO_EMAIL_USE_SSL", "false").lower() == "true"
+if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend" and EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured("No SMTP, escolha STARTTLS ou SSL implícito, não ambos.")
+EMAIL_TIMEOUT = 10
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -84,9 +108,24 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
+database_url = os.environ.get("DATABASE_URL")
+if database_url:
+    try:
+        connection = urlsplit(database_url)
+        if connection.scheme not in {"postgresql", "postgres"} or not (connection.hostname and connection.username and connection.password and connection.path[1:]):
+            raise ValueError
+        database = {
+            "NAME": unquote(connection.path[1:]),
+            "USER": unquote(connection.username),
+            "PASSWORD": unquote(connection.password),
+            "HOST": connection.hostname,
+            "PORT": connection.port or 5432,
+            "OPTIONS": {"connect_timeout": 5, "sslmode": os.environ.get("POSTGRES_SSLMODE", "require")},
+        }
+    except ValueError:
+        raise ImproperlyConfigured("Configure a URL PostgreSQL interna do serviço de hospedagem.") from None
+else:
+    database = {
         "NAME": os.environ["POSTGRES_DB"],
         "USER": os.environ["POSTGRES_USER"],
         "PASSWORD": os.environ["POSTGRES_PASSWORD"],
@@ -94,7 +133,7 @@ DATABASES = {
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         "OPTIONS": {"connect_timeout": 5},
     }
-}
+DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", **database}}
 
 # Este valor deve existir antes da primeira migração de auth/admin.
 AUTH_USER_MODEL = "accounts.User"
@@ -114,7 +153,7 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "register": "5/hour"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "register": "5/hour", "group_invites": "60/hour", "password_change": "10/hour", "password_reset": "5/hour", "password_confirm": "10/hour", "profile_photo": "30/hour"},
     # Não confiar em X-Forwarded-For enviado pelo cliente. Ver docs de produção.
     "NUM_PROXIES": 0,
 }

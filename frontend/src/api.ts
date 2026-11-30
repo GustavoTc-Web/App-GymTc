@@ -1,4 +1,4 @@
-export type User = { id: number; email: string; first_name: string }
+export type User = { id: number; email: string; first_name: string; photo_url: string | null }
 export type UserResponse = { user: User }
 export type FieldErrors = Record<string, string[]>
 
@@ -47,10 +47,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
-    if (response.status >= 500) {
+    const error = new ApiError(response.status, data)
+    if (response.status >= 500 && !(response.status === 503 && error.code === 'password_reset_email_unavailable')) {
       throw new ApiError(response.status, { detail: 'O serviço está indisponível. Tente novamente em instantes.' })
     }
-    throw new ApiError(response.status, data)
+    throw error
   }
   if (data === null) throw new ApiError(0, { detail: 'Não foi possível receber a resposta. Tente novamente.' })
   return data as T
@@ -64,7 +65,7 @@ async function writeAuth<T>(method: 'POST' | 'PATCH', path: string, data: Record
   return write<T>(method, `auth/${path}/`, data)
 }
 
-async function write<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, data: unknown) {
+async function write<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, data: unknown) {
   // Buscar antes de cada escrita acompanha a rotação do CSRF, inclusive em outras abas.
   const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
   return request<T>(path, {
@@ -80,6 +81,35 @@ export function postAuth<T>(path: 'register' | 'login' | 'logout', data: Record<
 
 export function updateName(firstName: string) {
   return writeAuth<UserResponse>('PATCH', 'me', { first_name: firstName })
+}
+
+export async function uploadPhoto(photo: File, crop?: { x: number; y: number; size: number }) {
+  const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
+  const body = new FormData()
+  body.set('photo', photo)
+  if (crop) {
+    body.set('crop_x', String(crop.x)); body.set('crop_y', String(crop.y)); body.set('crop_size', String(crop.size))
+  }
+  return request<UserResponse>('auth/photo/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body })
+}
+export async function getPhotoForEditing(url: string, signal: AbortSignal): Promise<File> {
+  if (!/^\/api\/auth\/photo\/[^/]+\/$/.test(url)) throw new ApiError(0, { detail: 'Foto indisponível. Selecione o arquivo original novamente.' })
+  let response: Response
+  try { response = await fetch(url, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) }) }
+  catch { throw new ApiError(0, { detail: 'Não foi possível carregar a foto salva. Tente novamente ou selecione o arquivo original.' }) }
+  if (!response.ok) throw new ApiError(response.status, await response.json().catch(() => ({ detail: 'Foto indisponível. Selecione o arquivo original novamente.' })))
+  return new File([await response.blob()], 'foto-salva.jpg', { type: 'image/jpeg' })
+}
+export function removePhoto() { return write<UserResponse>('DELETE', 'auth/photo/', {}) }
+export function changePassword(current: string, password: string, confirmation: string) {
+  return write<{ detail: string }>('POST', 'auth/password/change/', { current_password: current, new_password: password, new_password_confirmation: confirmation })
+}
+export function requestPasswordReset(email: string) { return write<{ detail: string }>('POST', 'auth/password/reset/', { email }) }
+export function getPasswordResetAvailability(signal: AbortSignal) {
+  return request<{ available: true } | { available: false; detail: string }>('auth/password/reset/', { signal })
+}
+export function confirmPasswordReset(uid: string, token: string, password: string, confirmation: string) {
+  return write<{ detail: string }>('POST', 'auth/password/reset/confirm/', { uid, token, new_password: password, new_password_confirmation: confirmation })
 }
 
 export function isSessionExpired(error: unknown) {
@@ -149,8 +179,19 @@ export type WorkoutInput = {
   }[]
 }
 
-export function getWorkouts(status: 'active' | 'archived', signal: AbortSignal) {
+export function getWorkouts(status: 'active' | 'archived' | 'all', signal: AbortSignal) {
   return request<Workout[]>(`workouts/?status=${status}`, { signal })
+}
+
+export type WeeklyRoutine = { name: string; days: (number | null)[] }
+type WeeklyRoutineResponse = { routine: WeeklyRoutine | null; today: number }
+
+export function getWeeklyRoutine(signal: AbortSignal) {
+  return request<WeeklyRoutineResponse>('workouts/routine/', { signal })
+}
+
+export function saveWeeklyRoutine(data: WeeklyRoutine) {
+  return write<WeeklyRoutineResponse>('PUT', 'workouts/routine/', data)
 }
 
 export function getWorkout(id: number) {
@@ -169,7 +210,7 @@ export type SessionSet = { id: number; position: number; load_kg: string | null;
 export type SessionExercise = {
   source_exercise: number | null
   demonstration_exercise: DemonstrationExercise | null
-  id: number; exercise_name: string; muscle_group_label: string; equipment_label: string
+  id: number; exercise_name: string; muscle_group_label: string; equipment: string; equipment_label: string
   position: number; planned_sets: number; repetitions_min: number; repetitions_max: number; sets: SessionSet[]
 }
 export type SessionSummary = {
@@ -192,8 +233,42 @@ export function saveSessionProgress(id: number, revision: number, sets: SetInput
 export function endWorkoutSession(id: number, revision: number, action: 'completed' | 'cancelled') {
   return write<WorkoutSession>('POST', `workouts/sessions/${id}/`, { revision, action })
 }
-export function getSessionHistory(signal: AbortSignal) {
-  return request<SessionSummary[]>('workouts/sessions/', { signal })
+export type PageResult<T> = { count: number; next: string | null; previous: string | null; results: T[] }
+export function getSessionHistory(signal: AbortSignal, page = 1) {
+  return request<PageResult<SessionSummary>>(`workouts/sessions/?page=${page}`, { signal })
+}
+export function deleteWorkout(id: number) { return write<{ detail: string }>('DELETE', `workouts/${id}/`, {}) }
+export type ProgressOrigin = { id: number; name: string; equipment_label: string; is_active: boolean }
+export type ExerciseProgress = {
+  id: number; source_exercise_id: number | null; exercise_name: string; ended_at: string; position: number
+  session_id: number; workout_name: string; equipment: string; equipment_label: string
+  sets: { position: number; load_kg: string; repetitions: number }[]
+}
+export function getProgressOrigins(signal: AbortSignal) { return request<{ origins: ProgressOrigin[]; has_removed_origins: boolean }>('workouts/progress/origins/', { signal }) }
+export function getExerciseProgress(origin: string, page: number, signal: AbortSignal) { return request<PageResult<ExerciseProgress>>(`workouts/progress/exercises/?origin=${encodeURIComponent(origin)}&page=${page}`, { signal }) }
+
+export type ProgressWorkout = { id: number; name: string; is_active: boolean }
+type ProgressSeries = Omit<SessionSet, 'id'>
+type WorkoutWeekReference = {
+  exercise_id: number; exercise_name: string; equipment: string; equipment_label: string; session_id: number
+  started_at: string; series: ProgressSeries
+  improvement: 'load' | 'repetitions' | null; compared_week: string | null
+}
+export type WorkoutProgress = {
+  time_zone: string
+  weeks: {
+    starts_on: string; ends_on: string; is_current: boolean; references: WorkoutWeekReference[]
+    sessions: {
+      id: number; name: string; started_at: string
+      exercises: { id: number; name: string; position: number; equipment: string; equipment_label: string; sets: ProgressSeries[] }[]
+    }[]
+  }[]
+}
+export function getProgressWorkouts(signal: AbortSignal) {
+  return request<{ workouts: ProgressWorkout[] }>('workouts/progress/workouts/', { signal })
+}
+export function getWorkoutProgress(id: number, weeks: '4' | '12', signal: AbortSignal) {
+  return request<WorkoutProgress>(`workouts/progress/workouts/${id}/?weeks=${weeks}`, { signal })
 }
 export function getWorkoutSession(id: number) {
   return request<WorkoutSession>(`workouts/sessions/${id}/`)
@@ -218,3 +293,58 @@ export type Demonstration = {
 export function getExerciseDemonstration(id: number, signal: AbortSignal) {
   return request<Demonstration>(`exercises/${id}/demonstration/`, { signal })
 }
+
+export type FriendGroup = { id: number; name: string; description: string; is_responsible: boolean; photo_url?: string | null }
+export type GroupMember = { id: number; display_name: string; is_responsible: boolean; photo_url?: string | null }
+export type GroupDetail = FriendGroup & { members: GroupMember[] }
+export type GroupInvite = { id: number; created_at: string; expires_at: string; status: 'active' | 'expired' | 'revoked' }
+export type GroupActivity = {
+  id: number; display_name: string; completed_at: string | null; is_own: boolean
+  author_photo_url?: string | null; published_at?: string; photo_url?: string | null
+  caption?: string; workout_linked?: boolean
+}
+export type ActivityPage = { count: number; next: string | null; previous: string | null; results: GroupActivity[] }
+export type InvitationPreview = { name: string; expires_at: string; is_member: boolean }
+export function getGroups(signal?: AbortSignal) { return request<FriendGroup[]>('groups/', { signal }) }
+export function createGroup(name: string, description: string) { return write<FriendGroup>('POST', 'groups/', { name, description }) }
+export function getGroup(id: number, signal?: AbortSignal) { return request<GroupDetail>(`groups/${id}/`, { signal }) }
+export function editGroup(id: number, name: string, description: string) { return write<FriendGroup>('PATCH', `groups/${id}/`, { name, description }) }
+export function leaveGroup(id: number) { return write<{ detail: string }>('POST', `groups/${id}/leave/`, {}) }
+export function closeGroup(id: number) { return write<{ detail: string }>('POST', `groups/${id}/close/`, {}) }
+export function removeGroupMember(id: number, userId: number) { return write<{ detail: string }>('POST', `groups/${id}/members/${userId}/remove/`, {}) }
+export function getGroupInvites(id: number, signal?: AbortSignal) { return request<GroupInvite[]>(`groups/${id}/invites/`, { signal }) }
+export function createGroupInvite(id: number) { return write<GroupInvite & { url: string }>('POST', `groups/${id}/invites/`, {}) }
+export function revokeGroupInvite(id: number, inviteId: number) { return write<GroupInvite>('POST', `groups/${id}/invites/${inviteId}/revoke/`, {}) }
+// Token no corpo, nunca na URL da API ou no armazenamento do navegador.
+export function previewInvitation(token: string) { return write<InvitationPreview>('POST', 'groups/invitation/preview/', { token }) }
+export function acceptInvitation(token: string) { return write<FriendGroup>('POST', 'groups/invitation/accept/', { token }) }
+export function getGroupActivity(id: number, page = 1, signal?: AbortSignal) { return request<ActivityPage>(`groups/${id}/activity/?page=${page}`, { signal }) }
+export function shareCompletion(id: number, sessionId: number) { return write<GroupActivity>('POST', `groups/${id}/activity/`, { session_id: sessionId }) }
+export function removeGroupShare(id: number, activityId: number) { return write<{ detail: string }>('POST', `groups/${id}/activity/${activityId}/remove/`, {}) }
+
+async function uploadGroupForm<T>(path: string, body: FormData) {
+  const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
+  return request<T>(path, { method: 'POST', body, headers: { 'X-CSRFToken': csrfToken } })
+}
+
+export function publishGroupCheckIn(id: number, draft: import('./groupTypes').CheckInDraft) {
+  const body = new FormData()
+  body.set('photo', draft.photo)
+  body.set('caption', draft.caption)
+  return uploadGroupForm<GroupActivity>(`groups/${id}/activity/`, body)
+}
+
+export async function getGroupRanking(id: number, month: string) {
+  const data = await request<{ month: string; results: import('./groupTypes').RankingRow[] }>(
+    `groups/${id}/ranking/?month=${encodeURIComponent(month)}`,
+  )
+  return data.results
+}
+
+export function updateGroupPhoto(id: number, photo: File) {
+  const body = new FormData()
+  body.set('photo', photo)
+  return uploadGroupForm<FriendGroup>(`groups/${id}/photo/`, body)
+}
+
+export function removeGroupPhoto(id: number) { return write<FriendGroup>('DELETE', `groups/${id}/photo/`, {}) }

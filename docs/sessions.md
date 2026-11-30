@@ -1,5 +1,7 @@
 # Registro de treinos realizados
 
+**Atualização de 15/11/2026:** a reorganização implementa exclusão confirmada de ficha sem apagar histórico e progresso paginado em área própria. GET sessions passa a resposta paginada. Este guia preserva o contrato da etapa original abaixo; as regras/comandos atuais e a dependência do PR #7 estão em [experience-reorganization.md](experience-reorganization.md#entrega-2--fichas-e-progresso).
+
 ## Modelos e caminho dos dados
 
 Uma **ficha** (`Workout` com seus `WorkoutExercise`) descreve o que você planeja fazer. Uma **sessão** (`WorkoutSession`) representa uma execução com proprietário, nome copiado da ficha, início, fim, situação, revisão e chave do pedido de início. Cada `SessionExercise` copia nome, grupo, equipamento, rótulos, ordem, quantidade de séries e faixa prevista. Cada `SessionSet` representa uma posição de série com carga/repetições opcionais e conclusão explícita. A série existe desde o início como planejamento; só `completed=true` registra sua realização.
@@ -51,7 +53,7 @@ Exemplo de progresso (use IDs reais das séries da sessão):
 }
 ```
 
-`load_kg` usa `DecimalField(max_digits=8, decimal_places=3)`: de **0 a 99999.999**, sem negativos, NaN/infinito ou mais de três casas. A resposta usa string decimal, preservando precisão. Repetições são inteiros de **1 a 2.147.483.647**. Ambos podem ser `null` enquanto a série não estiver concluída; concluir exige ambos, e carga 0 é preenchimento válido. A convenção atual é **carga externa total**: inclui barra/anilhas quando aplicável, soma halteres e usa o valor nominal indicado na máquina. Peso corporal não é adicionado automaticamente. Não há conversão de libras, inferência de assistência, convenções configuráveis, volume ou comparações nesta etapa.
+`load_kg` usa `DecimalField(max_digits=8, decimal_places=3)`: de **0 a 99999.999**, sem negativos, NaN/infinito ou mais de três casas. A resposta usa string decimal, preservando precisão. Repetições são inteiros de **1 a 2.147.483.647**. Ambos podem ser `null` enquanto a série não estiver concluída; concluir exige ambos, e carga 0 é preenchimento válido. A orientação atual inclui barra/anilhas quando aplicável, **peso de cada halter, sem somar os dois**, e valor nominal indicado na máquina. Nenhum valor existente foi convertido; registros antigos podem seguir a soma dos halteres anteriormente orientada. Peso corporal não é adicionado automaticamente. Não há conversão de libras, inferência de assistência, convenções configuráveis, volume ou comparações nesta etapa.
 
 IDs duplicados, campos extras e séries de outra sessão (mesmo do mesmo usuário) retornam 400 sem gravação parcial. Sessões/fichas alheias retornam 404. Não há endpoints independentes para editar/excluir exercícios da sessão ou alterar as cópias. Sessão ausente retorna 403 `not_authenticated`; CSRF ausente/inválido retorna 403 `csrf_failed`.
 

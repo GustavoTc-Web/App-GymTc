@@ -223,7 +223,7 @@ class DemonstrationMigrationTests(TransactionTestCase):
     def test_additive_upgrade_preserves_existing_catalog_plans_sessions_and_history(self):
         executor = MigrationExecutor(connection)
         latest = executor.loader.graph.leaf_nodes()
-        old = [("exercises", "0001_initial"), ("workouts", "0002_workoutsession_sessionexercise_sessionset_and_more")]
+        old = [("accounts", "0001_initial"), ("exercises", "0001_initial"), ("workouts", "0002_workoutsession_sessionexercise_sessionset_and_more")]
         try:
             executor.migrate(old)
             apps = executor.loader.project_state(old).apps

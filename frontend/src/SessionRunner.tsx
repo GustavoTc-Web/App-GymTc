@@ -1,11 +1,11 @@
 import { DemonstrationButton } from './Demonstrations'
-import LastPerformance, { useLastPerformances } from './LastPerformance'
+import { useLastPerformances } from './LastPerformance'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, endWorkoutSession, getWorkoutSession, isSessionExpired, saveSessionProgress } from './api'
 import type { SetInput, WorkoutSession } from './api'
 
 type Draft = { id: number; load: string; repetitions: string; completed: boolean }
-type Props = { session: WorkoutSession; disabled: boolean; onSessionExpired: () => void; onEnded: (session: WorkoutSession) => void }
+type Props = { session: WorkoutSession; disabled: boolean; onBack: () => void; onSessionExpired: () => void; onEnded: (session: WorkoutSession) => void }
 
 function draftsFrom(session: WorkoutSession): Draft[] {
   return session.exercises.flatMap(exercise => exercise.sets.map(set => ({ id: set.id, load: set.load_kg ?? '', repetitions: set.repetitions?.toString() ?? '', completed: set.completed })))
@@ -26,7 +26,7 @@ function message(failure: unknown) {
   return [failure.message, ...Object.values(failure.fields).flat()].join(' ')
 }
 
-export default function SessionRunner({ session, disabled, onSessionExpired, onEnded }: Props) {
+export default function SessionRunner({ session, disabled, onBack, onSessionExpired, onEnded }: Props) {
   const { references, loading: referencesLoading, failed: referencesFailed, retry: retryReferences } = useLastPerformances(session.id, onSessionExpired)
   const [drafts, setDrafts] = useState(() => draftsFrom(session))
   const draftRef = useRef(drafts)
@@ -159,17 +159,14 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
   }
 
   const byId = new Map(drafts.map(set => [set.id, set]))
-  const sourceCounts = new Map<number, number>()
-  for (const exercise of session.exercises) {
-    if (exercise.source_exercise !== null) sourceCounts.set(exercise.source_exercise, (sourceCounts.get(exercise.source_exercise) ?? 0) + 1)
-  }
   return <section className="session-runner" aria-labelledby="current-training">
+    <button type="button" className="text-button session-back" onClick={onBack}><span aria-hidden="true">‹</span> Voltar às fichas</button>
     <p className="eyebrow">TREINO EM ANDAMENTO</p>
     <h2 id="current-training">{session.workout_name}</h2>
     <p className="secondary">Início: {sessionDate(session.started_at)} · {drafts.filter(set => set.completed).length}/{drafts.length} séries marcadas</p>
-    <p className="secondary">Registre a carga externa em kg; use 0 para exercícios sem carga adicional. Para halteres, informe a soma dos halteres utilizados. Marque cada série realizada.</p>
+    <p className="secondary">Use 0 para séries sem carga adicional.</p>
     <p role="status" aria-live="polite" className={`notice ${error ? 'notice--error' : dirty || saving ? 'notice--warning' : 'notice--success'}`}>
-      {error ? (failedAction ? 'Não foi possível encerrar o treino. Seus campos foram preservados nesta página.' : 'Falha ao salvar. Seus campos foram preservados nesta página.') : saving ? 'Salvando progresso…' : dirty ? 'Alterações ainda não salvas.' : 'Progresso salvo no servidor. Você pode retomar após recarregar.'}
+      {error ? (failedAction ? 'Não foi possível encerrar o treino. Seus campos foram preservados nesta página.' : 'Falha ao salvar. Seus campos foram preservados nesta página.') : saving ? 'Salvando progresso…' : dirty ? 'Alterações ainda não salvas.' : 'Progresso salvo.'}
     </p>
     {error && <div role="alert"><p className="notice notice--error">{error}</p>
       <button type="button" className="button button--secondary" disabled={saving || ending || disabled} onClick={() => {
@@ -186,26 +183,37 @@ export default function SessionRunner({ session, disabled, onSessionExpired, onE
       <fieldset className="form-fields" disabled={disabled || ending || conflict}>
         <legend className="sr-only">Registro das séries</legend>
         <ol className="planned-items">
-          {session.exercises.map(exercise => <li className="planned-item" key={exercise.id}>
-            <h3>{exercise.position}. {exercise.exercise_name}</h3>
-            <DemonstrationButton exercise={exercise.demonstration_exercise} onSessionExpired={onSessionExpired} />
+          {session.exercises.map(exercise => {
+            const reference = exercise.source_exercise === null ? null : references[exercise.source_exercise]
+            const occurrences = reference?.occurrences ?? []
+            const previous = occurrences.length === 1 ? occurrences[0] : occurrences.find(item => item.position === exercise.position)
+            const unit = exercise.equipment === 'dumbbell' ? 'kg por halter' : 'kg'
+            return <li className="planned-item" key={exercise.id}>
+            <div className="session-exercise-heading">
+              <h3>{exercise.position}. {exercise.exercise_name}</h3>
+              <DemonstrationButton exercise={exercise.demonstration_exercise} onSessionExpired={onSessionExpired} />
+            </div>
             <p className="secondary">{exercise.equipment_label} · Previsto: {exercise.planned_sets} séries de {exercise.repetitions_min}–{exercise.repetitions_max} repetições</p>
-            <LastPerformance sourceId={exercise.source_exercise} reference={exercise.source_exercise === null ? undefined : references[exercise.source_exercise]}
-              loading={referencesLoading} failed={referencesFailed} repeated={(sourceCounts.get(exercise.source_exercise ?? -1) ?? 0) > 1} />
-            {exercise.sets.map(set => {
-              const draft = byId.get(set.id)!
-              return <fieldset className={`session-set ${draft.completed ? 'session-set--completed' : ''}`} key={set.id}>
-                <legend>Série {set.position}</legend>
-                <div className="set-fields">
-                  <div className="field"><label htmlFor={`load-${set.id}`}>Carga (kg)</label>
-                    <input id={`load-${set.id}`} type="text" inputMode="decimal" value={draft.load} placeholder="Não preenchida" onChange={event => change(set.id, { load: event.target.value })} /></div>
-                  <div className="field"><label htmlFor={`reps-${set.id}`}>Repetições</label>
-                    <input id={`reps-${set.id}`} type="number" inputMode="numeric" min="1" max="2147483647" step="1" value={draft.repetitions} placeholder="Não preenchidas" onChange={event => change(set.id, { repetitions: event.target.value })} /></div>
+            {referencesLoading && <p className="secondary">Carregando referência…</p>}
+            <div className="quick-sets">
+              <div className="quick-row quick-labels" aria-hidden="true">
+                <span>Série</span><span>Última vez</span><span>{unit}</span><span>Reps.</span><span>Feita</span>
+              </div>
+              {exercise.sets.map(set => {
+                const draft = byId.get(set.id)!
+                const last = previous?.sets.find(item => item.position === set.position)
+                const label = `série ${set.position} de ${exercise.exercise_name}`
+                return <div className="quick-row" role="group" aria-label={label} key={set.id}>
+                  <strong>{set.position}</strong>
+                  <span className="quick-reference"><span className="sr-only">Última vez: </span>{last?.load_kg != null && last.repetitions != null
+                    ? `${Number(last.load_kg).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg × ${last.repetitions}` : '—'}</span>
+                  <input type="text" inputMode="decimal" aria-label={`Carga em ${unit}, ${label}`} value={draft.load} onChange={event => change(set.id, { load: event.target.value })} />
+                  <input type="number" inputMode="numeric" min="1" step="1" aria-label={`Repetições, ${label}`} value={draft.repetitions} onChange={event => change(set.id, { repetitions: event.target.value })} />
+                  <button type="button" className="quick-done" aria-pressed={draft.completed} aria-label={`Concluir ${label}`} onClick={() => change(set.id, { completed: !draft.completed })}>✓</button>
                 </div>
-                <label className="set-completion"><input type="checkbox" checked={draft.completed} onChange={event => change(set.id, { completed: event.target.checked })} />Série concluída</label>
-              </fieldset>
-            })}
-          </li>)}
+              })}
+            </div>
+          </li>})}
         </ol>
         <button type="submit" className="button button--secondary" disabled={saving || !dirty}>Salvar progresso agora</button>
       </fieldset>

@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.contrib.auth import get_user_model
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -8,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Workout, WorkoutExercise
+from .models import Workout, WorkoutExercise, WorkoutSession
 from .serializers import WorkoutSerializer, WorkoutStatusSerializer, WorkoutWriteSerializer
 
 
@@ -43,6 +44,20 @@ class WorkoutListView(APIView):
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class WorkoutDetailView(APIView):
+    @transaction.atomic
+    def delete(self, request, pk):
+        if request.data:
+            raise ValidationError({"detail": "Não envie outros campos para excluir a ficha."})
+        # Mesma ordem de start_session: usuário → ficha. Impede corrida com início.
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        workout = get_object_or_404(Workout.objects.select_for_update().filter(owner=request.user), pk=pk)
+        current = WorkoutSession.objects.filter(owner=request.user, source_workout=workout, status=WorkoutSession.Status.IN_PROGRESS).first()
+        if current:
+            return Response({"detail": "Esta ficha tem um treino em andamento. Continue e finalize ou cancele antes de excluir a ficha.", "code": "workout_in_progress"}, status=409)
+        # Itens planejados são CASCADE; source_workout no histórico é SET_NULL.
+        workout.delete()
+        return Response({"detail": "Ficha excluída. Sessões realizadas e compartilhamentos foram preservados."})
+
     def get(self, request, pk):
         workout = get_object_or_404(own_workouts(request.user), pk=pk)
         return Response(WorkoutSerializer(workout).data)

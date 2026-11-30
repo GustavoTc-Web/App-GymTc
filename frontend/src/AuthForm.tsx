@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, postAuth } from './api'
 import type { FieldErrors, User, UserResponse } from './api'
+import { inviteHref } from './inviteLink'
 
 type Props = {
   mode: 'login' | 'cadastro'
   initialEmail: string
+  inviteToken: string
   onLogin: (user: User) => void
   onRegistered: (email: string) => void
 }
 
-export default function AuthForm({ mode, initialEmail, onLogin, onRegistered }: Props) {
+export default function AuthForm({ mode, initialEmail, inviteToken, onLogin, onRegistered }: Props) {
   const registering = mode === 'cadastro'
+  const switchMode = registering ? 'login' : 'cadastro'
   const [firstName, setFirstName] = useState('')
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
@@ -99,8 +102,9 @@ export default function AuthForm({ mode, initialEmail, onLogin, onRegistered }: 
           {submitting ? (registering ? 'Criando conta…' : 'Entrando…') : (registering ? 'Criar conta' : 'Entrar')}
         </button>
       </form>
+      {!registering && <p className="auth-switch"><a href={inviteToken ? inviteHref(inviteToken, 'esqueci-senha') : '#/esqueci-senha'}>Esqueci minha senha</a></p>}
       <p className="auth-switch">{registering ? 'Já tem uma conta?' : 'Ainda não tem uma conta?'}{' '}
-        <a href={registering ? '#/login' : '#/cadastro'} aria-disabled={submitting} onClick={event => { if (submitting) event.preventDefault() }}>
+        <a href={inviteToken ? inviteHref(inviteToken, switchMode) : `#/${switchMode}`} aria-disabled={submitting} onClick={event => { if (submitting) event.preventDefault() }}>
           {registering ? 'Entrar' : 'Criar conta'}
         </a>
       </p>

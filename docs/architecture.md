@@ -19,8 +19,8 @@ O navegador usa URL relativa. Os nomes `backend` e `db` são resolvidos pelos se
 | --- | --- | --- |
 | `accounts` | Identidade, usuários e autenticação web | Usuário existente, admin, endpoints de sessão, serializers e testes |
 | `exercises` | Catálogo e demonstrações atuais | Grupos visuais via metadados, mídia opcional no Admin, volume persistente e entrega autenticada sob demanda |
-| `workouts` | Fichas, execução e histórico privados | Workout, WorkoutExercise, WorkoutSession, SessionExercise, SessionSet; API, editor, registro e histórico |
-| `challenges` | Futuros grupos, participação e desafios | Somente o módulo registrado |
+| `workouts` | Rotina semanal, fichas, execução e histórico privados | Workout, WorkoutExercise, WeeklyRoutine, WeeklyRoutineDay, WorkoutSession, SessionExercise, SessionSet |
+| `challenges` | Grupos privados e futuros desafios | PrivateGroup, GroupMembership, GroupInvite e GroupActivity; sessão/CSRF, convites e consentimento explícito |
 
 `config` contém configurações, rotas e saúde; não é uma camada genérica de negócio. As regras futuras devem ficar próximas de seus modelos e endpoints, extraindo funções quando houver uma necessidade concreta. Relações com usuários usarão `settings.AUTH_USER_MODEL`.
 
@@ -80,6 +80,8 @@ O proprietário é sempre `request.user` na criação. Os payloads rejeitam camp
 
 Leituras usam `prefetch_related` dos itens com `select_related("exercise")`, carregando as fichas e seus exercícios em duas consultas de dados. Sessão/CSRF e respostas sem cache seguem o fluxo existente. Os testes incluem login real entre módulos, isolamento de dois usuários, CSRF real, restrições de banco, troca de posições e falhas de gravação com rollback. Transações serializam escritas concorrentes, mas não mesclam edições de duas abas: a última gravação completa prevalece. Não há controle de revisão nesta etapa.
 
+`WeeklyRoutine` tem um proprietário único. `WeeklyRoutineDay` vincula um dia ISO (1–7) a uma ficha própria, com unicidade por rotina e dia. A ausência de vínculo representa descanso. A API grava a semana em uma transação, com bloqueio do usuário e das fichas vinculadas. O React usa as fichas já carregadas e o mesmo início de sessão, inclusive para dias diferentes do atual. [Contrato e roteiro da rotina semanal](weekly-routine.md)
+
 No React, `Workouts.tsx` lista fichas e controla abertura, arquivamento e reativação. `WorkoutEditor.tsx` preserva o rascunho durante erros, usa IDs existentes e envia posições conforme a ordem visual. O catálogo existente recebe uma função de seleção no editor; opções e filtros continuam vindo da API. Os formulários de ficha e de busca são separados, sem forms aninhados. O contrato e o roteiro com duas contas estão em `workouts.md`.
 
 ## Referência histórica durante a sessão
@@ -106,7 +108,7 @@ O `ScopedRateThrottle` limita login a 10 chamadas/minuto e cadastro a 5/hora, po
 
 Página e API deverão compartilhar uma origem HTTPS. `DEBUG=false` ativa Secure nos cookies de sessão e CSRF; HttpOnly e SameSite=Lax permanecem ativos. Hosts e origens CSRF devem conter somente os domínios HTTPS reais, e o domínio dos cookies continua restrito ao host. Configurar detecção de HTTPS atrás de um proxy confiável, redirecionamento e HSTS faz parte da preparação de produção detalhada no README. Não há necessidade de CORS enquanto esse desenho de mesma origem for mantido.
 
-**Antes da abertura pública:** implementar recuperação de senha e verificação de e-mail, revisar limitação de tentativas e política de cadastro, gerenciar segredos, testar backups, restringir a credencial do banco e agendar limpeza de sessões expiradas. Esses recursos não foram implementados nesta etapa.
+**Antes da abertura pública:** configurar transporte real para a recuperação de senha já implementada, entregar verificação de e-mail e revisar limitação de tentativas e política de cadastro, gerenciar segredos, testar backups, restringir a credencial do banco e agendar limpeza de sessões expiradas. Esses recursos não foram implementados nesta etapa.
 
 A paleta está centralizada em `frontend/src/styles.css`. Estados de sucesso, erro e aviso combinam texto e cores semânticas; foco tem contorno visível, campos têm labels e autocomplete, erros são associados aos campos e envios duplicados são bloqueados enquanto a operação está pendente. Os resultados numéricos de contraste estão em `validation.md`.
 
@@ -124,13 +126,13 @@ Gravação de progresso e encerramento bloqueiam a sessão e verificam a revisã
 
 ### Carga por série
 
-`load_kg` usa decimal exato (`max_digits=8`, `decimal_places=3`), entre 0 e 99999.999 kg. Repetições são inteiros positivos. Nulos representam campos ainda não preenchidos; zero representa carga externa preenchida e válida. A convenção desta entrega é carga externa total: barra/anilhas, soma dos halteres utilizados e valor nominal indicado na máquina. Peso corporal não é somado automaticamente. A tela explica a convenção, sem inferir pelo equipamento.
+`load_kg` usa decimal exato (`max_digits=8`, `decimal_places=3`), entre 0 e 99999.999 kg. Repetições são inteiros positivos. Nulos representam campos ainda não preenchidos; zero representa carga externa preenchida e válida. A orientação atual é: carga externa total para barra/anilhas, peso de cada halter (sem somar os dois) e valor nominal indicado na máquina. Registros anteriores não foram convertidos; podem seguir a orientação antiga de soma dos halteres. Peso corporal não é somado automaticamente. A tela explica a convenção, sem inferir pelo equipamento.
 
-Convenções configuráveis por exercício (por halter, assistência, libras etc.), identificação de máquinas, volume e comparações ficam para uma etapa própria. Não há alteração de esquema na ficha ou catálogo para esses recursos futuros. Valores de equipamentos diferentes não são tratados como equivalentes.
+Convenções configuráveis por exercício (assistência, libras etc.), identificação de máquinas, volume e comparações ficam para uma etapa própria. Não há alteração de esquema na ficha ou catálogo para esses recursos futuros. Valores de equipamentos diferentes não são tratados como equivalentes.
 
 ### React e persistência
 
-`Training.tsx` compõe fichas, sessão em andamento e histórico na área Meus treinos. `SessionRunner.tsx` mantém os campos e uma fila de salvamento no servidor após 800 ms sem edição, além do botão manual. `api.ts` reutiliza sessão e CSRF por mesma origem. Erros mantêm o rascunho e oferecem nova tentativa; respostas não substituem edições feitas durante uma gravação. Ao recarregar, a tela reconstrói os campos pelos registros salvos. Navegar para Exercícios mantém o componente de treino montado, conservando os campos.
+`Training.tsx` compõe fichas, sessão em andamento e histórico na área Meus treinos. `SessionRunner.tsx` mantém os campos e uma fila de salvamento no servidor após 800 ms sem edição, além do botão manual. `api.ts` reutiliza sessão e CSRF por mesma origem. Erros mantêm o rascunho e oferecem nova tentativa; respostas não substituem edições feitas durante uma gravação. Ao recarregar, a tela reconstrói os campos pelos registros salvos. Navegar para Exercícios ou Grupos mantém o componente de treino montado, conservando os campos e o salvamento.
 
 Os estados de pendente, salvando, salvo e falha são explícitos. Finalização aguarda o último salvamento; cancelamento pede confirmação que informa o descarte de campos locais ainda não salvos. Não há persistência local/offline nem garantia para alterações ainda pendentes ao fechar a página ou expirar a autenticação. O histórico contém somente concluídos, com data, duração e detalhes incluindo séries não realizadas. Veja o [contrato, explicação dos modelos e roteiro manual](sessions.md).
 
@@ -142,29 +144,43 @@ Ao receber referências a ficha, exercício privado ou sessão, o servidor deve 
 
 No catálogo inicial, exercícios administrados podem ser lidos por todos os usuários autenticados, enquanto fichas e execuções são privadas. Caso haja exercícios personalizados no futuro, adicionar proprietário e escopo explícito, com as mesmas verificações de acesso.
 
-### Grupos e desafios futuros
+### Grupos privados implementados; desafios futuros
 
-Proposta para `challenges`: `PrivateGroup`, `GroupMembership` com papel e estado, `Challenge` e `ChallengeParticipation`. O nome do grupo distingue o recurso de produto de `auth.Group`, usado apenas pelas permissões administrativas do Django. Convites, aceitação, saída e remoção serão regras próprias.
+`challenges` contém `PrivateGroup` (responsável, nome, descrição, foto opcional e encerramento), `GroupMembership` (participação única), `GroupInvite` (hash do token, validade e revogação) e `GroupActivity` (check-in explícito com foto, sessão concluída ou ambas). Convites usam a origem configurada e o token no fragmento. Somente membros podem ler o feed, a classificação e as imagens. As fotos usam o volume de mídia existente e rotas privadas. A migração `0002` preserva o histórico, e a API agrega dias distintos no mês inteiro em `America/Sao_Paulo`. Criação, publicação e administração usam transações e bloqueio do grupo. Veja o [contrato de Grupos](../frontend/GROUPS-INTEGRATION.md).
 
 **Ser membro de um grupo não concede acesso ao histórico individual.** As consultas de fichas, sessões e séries continuam limitadas ao proprietário, mesmo entre membros do mesmo grupo. Também não conceder `is_staff` ou permissões administrativas por participação em grupos.
 
-Se um desafio precisar de dados pessoais, criar uma concessão explícita e revogável de compartilhamento, vinculada ao usuário, ao grupo/desafio e ao escopo necessário: por exemplo, somente uma sessão escolhida ou um resumo específico de participação. Validar associação ativa e concessão no servidor. A visibilidade do desafio não permite navegar no restante do histórico. Definir como saída/revogação afeta os dados compartilhados antes de implementar o recurso.
+Compartilhar exige escolher uma sessão própria concluída e um grupo do qual a pessoa participa, confirmando no formulário. Apenas nome de exibição e data de conclusão são expostos; nem ID da sessão, nome da ficha ou séries/cargas saem na resposta. Nenhum treino antigo é publicado automaticamente. Saída/remoção retira as publicações desse usuário no grupo e corta acesso; treinos pessoais permanecem. Encerramento revoga convites e retira atividades. O responsável não pode sair com outros membros; pode encerrar com confirmação. Desafios/metas continuam futuros e precisarão de consentimento/escopo próprios.
 
 ## Sequência das próximas etapas
 
-1. Completar a preparação de autenticação para abertura pública: verificação de e-mail, recuperação de senha e proteção de abuso na infraestrutura. Cadastro, login, consulta de sessão e logout já foram implementados com sessão e CSRF.
+1. Completar a preparação de autenticação para abertura pública: verificação de e-mail, transporte real da recuperação e proteção de abuso na infraestrutura. Cadastro, login, consulta de sessão e logout já foram implementados com sessão e CSRF.
 2. Catálogo mínimo e fichas com prescrição de séries/repetições, autenticação e isolamento: implementados. Revisar a experiência antes de ampliar o domínio.
 3. Sessões, registro por série, retomada, cancelamento e histórico simples: implementados com testes de integridade e preservação histórica.
 4. Evolução e comparações: futuras, após definir unidade, convenção e contexto de carga por exercício.
-5. Metas e grupos/desafios privados, após definir e testar consentimento e visibilidade.
+5. Grupos privados com convites e conclusão por consentimento: implementados. Metas/desafios continuam futuros, com escopo e privacidade a definir.
 6. PWA instalável e decisões de cache/sincronização em etapa própria, sem presumir suporte offline.
 
-Não estão implementados gráficos, pontuação, grupos, IA, notificações, funcionamento offline ou deploy público. A preparação para produção está descrita no README; o Compose atual é exclusivamente de desenvolvimento.
+Não estão implementados gráficos, pontuação, desafios, chat, IA, notificações, funcionamento offline ou deploy público. A preparação para produção está descrita no README; o Compose atual é exclusivamente de desenvolvimento.
 
 ## Demonstrações do catálogo
 
-`Exercise` guarda arquivo ou link suportado, origem, licença/permissão, descrição e `media_review_status`. O padrão é `pending` (Permissão pendente); `authorized` (Uso autorizado) exige créditos não vazios e conferência pelo administrador. A migração aditiva `exercises/0003` deixa todos os registros anteriores pendentes, sem inferir autorização de créditos preenchidos nem alterar arquivos/colunas antigas. `has_demonstration` só libera mídia autorizada com créditos; o catálogo, fichas e sessões reutilizam a propriedade, sem consultas adicionais.
+`Exercise` guarda arquivo ou link suportado, origem, licença/permissão, descrição e `media_review_status`. O padrão é `pending` (Permissão pendente); `authorized` (Uso autorizado) exige créditos não vazios e conferência pelo administrador. A migração aditiva `exercises/0003` deixa todos os registros anteriores pendentes, sem inferir autorização de créditos preenchidos nem alterar arquivos/colunas antigas. Na publicação normal, `has_demonstration` só libera mídia autorizada com créditos. A exceção explícita de desenvolvimento exige **DEBUG e ALLOW_PENDING_DEMONSTRATIONS true**, permitindo pendentes com arquivo/link e sem créditos. O Compose local habilita a opção; fora dele seu padrão é false. Não há nova migração ou mudança de revisão para ativar o modo. Catálogo, fichas, sessões e rotas de entrega reutilizam a mesma propriedade, sem consultas adicionais.
 
-As rotas comuns de detalhes e arquivo exigem sessão e verificam a autorização antes de abrir o arquivo/avaliar Range; pendentes recebem 404. Prévias usam rotas próprias sob `/admin/`, protegidas por usuário ativo/staff e permissão de visualizar/alterar o objeto, com Cache-Control no-store. `delivery.py` reaproveita metadados/player e entrega MIME/Range, sem decidir permissões: os pontos de entrada fazem essa verificação. Não há entrega pública via static/MEDIA_ROOT. O volume persistente `exercise_media` continua exclusivo do backend, sem cópia para o frontend ou exclusão automática de arquivos.
+As rotas comuns de detalhes e arquivo exigem sessão e verificam a disponibilidade efetiva antes de abrir o arquivo/avaliar Range; fora da exceção local, pendentes recebem 404. Prévias usam rotas próprias sob `/admin/`, protegidas por usuário ativo/staff e permissão de visualizar/alterar o objeto, com Cache-Control no-store. `delivery.py` reaproveita metadados/player e entrega MIME/Range, sem decidir permissões: os pontos de entrada fazem essa verificação. Não há entrega pública via static/MEDIA_ROOT. O volume persistente `exercise_media` continua exclusivo do backend, sem cópia para o frontend ou exclusão automática de arquivos.
 
-A referência `demonstration_exercise` nas respostas de sessão consulta a origem atual com `select_related`; mudar a revisão não altera os snapshots históricos e a origem ausente retorna `null`. O React mantém grupos, foco e um único modal sem pré-carregar players. Veja [contrato, validação, armazenamento, revisão e limites](exercise-demonstrations.md).
+A referência `demonstration_exercise` nas respostas de sessão consulta a origem atual com `select_related`; mudar a revisão não altera os snapshots históricos e a origem ausente retorna `null`. O React mantém grupos, foco e um único modal sem pré-carregar players. `DemonstrationButton` sempre aparece, com disabled e mensagem associada quando indisponível, inclusive para origem nula. Catálogo/seletor usam linhas compactas; a demonstração usa type=button, sem selecionar exercícios ou submeter formulários. Veja [publicação e revisão](exercise-demonstrations.md) e [modo local/roteiro](local-demonstrations.md).
+
+## Perfil e segurança — reorganização
+
+O editor de foto envia original + coordenadas inteiras após orientação EXIF; o backend valida o original e gera o quadrado definitivo, sem outro recorte central. Não há coluna/migração de enquadramento: a persistência é a própria imagem recortada. Prévia circular, teclado/ponteiros, falhas, compatibilidade de upload e dependência do PR #9 estão em [profile-photo-framing.md](profile-photo-framing.md). Fotos antigas não são regravadas por atualização.
+
+A etapa de perfil reutiliza first_name, adiciona somente User.photo (accounts/0002) e uma dependência concreta, Pillow 13.0.0 com hashes, para fotos privadas normalizadas. Arquivos no mesmo volume persistente; entrega somente à própria sessão e sem alias público. Troca/reset usam formulários/tokens nativos do Django, locks de usuário e CSRF. Console de e-mail apenas local; reset não retorna token na API. Sessão atual permanece após troca; reset exige entrar novamente e invalida outras sessões pelo hash. Contratos, limitações, branches dependentes e roteiro em [experience-reorganization.md](experience-reorganization.md). Verificação de e-mail ainda é futura.
+
+## Fichas e progresso — reorganização
+
+Não há mudança de modelo ou migração: exclusão usa as relações existentes, CASCADE somente para itens planejados e SET_NULL da ficha no histórico. Lock de usuário/ficha na mesma ordem do início evita exclusão concorrente de uma ficha sendo iniciada. Progresso deriva exclusivamente de sessões próprias concluídas/séries realizadas, por source_exercise_id; origem nula é apresentada por ocorrência, sem agrupamento por nome. Sessões e ocorrências usam páginas de 20, com prefetch e consulta de detalhes sob demanda. React mantém editor/registro montados ao alternar áreas. Contratos, privacidade e roteiro em [experience-reorganization.md](experience-reorganization.md#entrega-2--fichas-e-progresso).
+
+## Áreas de grupos — reorganização
+
+GroupDetails abre Atividades e separa Membros/Configurações. Cabeçalho usa o grupo; formulários próprios, convites ativos/anteriores e ações destrutivas separadas. Apenas dados da área ativa são consultados. Contratos de segurança, consentimento e modelos não mudam; não há migração. CSS é limitado a grupos, preservando Exercícios. A sequência dos três PRs e os limites de validação estão em [experience-reorganization.md](experience-reorganization.md).

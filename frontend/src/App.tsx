@@ -1,23 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import AuthForm from './AuthForm'
-import NameEditor from './NameEditor'
+import { AccountMenu, PasswordRecovery, Profile, Security } from './Account'
 import ExerciseCatalog from './ExerciseCatalog'
 import Training from './Training'
+import Groups, { Invitation } from './Groups'
 import { ApiError, getMe, isSessionExpired, postAuth } from './api'
 import type { User } from './api'
+import { inviteHref, readInviteHash } from './inviteLink'
 
-type Page = 'login' | 'cadastro' | 'meus-treinos' | 'exercicios'
+type Page = 'login' | 'cadastro' | 'meus-treinos' | 'exercicios' | 'grupos' | 'convite' | 'perfil' | 'seguranca' | 'esqueci-senha' | 'redefinir-senha'
 type Notice = { kind: 'success' | 'warning'; text: string }
 
 function currentPage(): Page {
+  const invitation = readInviteHash(window.location.hash)
+  if (invitation) return invitation.step ?? 'convite'
   if (window.location.hash === '#/cadastro') return 'cadastro'
   if (window.location.hash === '#/login') return 'login'
   if (window.location.hash === '#/exercicios') return 'exercicios'
+  if (window.location.hash === '#/grupos') return 'grupos'
+  if (window.location.hash === '#/perfil') return 'perfil'
+  if (window.location.hash === '#/seguranca') return 'seguranca'
+  if (window.location.hash === '#/esqueci-senha') return 'esqueci-senha'
+  if (window.location.hash.startsWith('#/redefinir-senha/')) return 'redefinir-senha'
+  if (window.location.hash.startsWith('#/convite/')) return 'convite'
   return 'meus-treinos'
 }
 
 export default function App() {
   const [page, setPage] = useState<Page>(currentPage)
+  const [recovery, setRecovery] = useState(() => window.location.hash.split('/').slice(2))
+  const [inviteToken, setInviteToken] = useState(() => readInviteHash(window.location.hash)?.token ?? '')
+  const [joinedGroup, setJoinedGroup] = useState<number | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [sessionStatus, setSessionStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -29,19 +42,28 @@ export default function App() {
   const logoutPending = useRef(false)
   const pageTitle = useRef<HTMLHeadingElement>(null)
 
-  const navigate = useCallback((next: Page) => {
-    window.history.replaceState(null, '', `#/${next}`)
+  const navigate = useCallback((next: Page, token = inviteToken) => {
+    const authStep = next === 'login' || next === 'cadastro' || next === 'esqueci-senha' ? next : undefined
+    const keptToken = next === 'convite' || authStep ? token : ''
+    window.history.replaceState(null, '', keptToken ? inviteHref(keptToken, authStep) : `#/${next}`)
+    setInviteToken(keptToken)
     setPage(next)
-  }, [])
+  }, [inviteToken])
 
   const expireSession = useCallback(() => {
     sessionVersion.current += 1
     setUser(null)
+    setJoinedGroup(null)
     setNotice({ kind: 'warning', text: 'Sua sessão expirou. Entre novamente para continuar.' })
   }, [])
 
   useEffect(() => {
-    const update = () => { setPage(currentPage()); setNotice(null) }
+    const update = () => {
+      setRecovery(window.location.hash.split('/').slice(2))
+      setInviteToken(readInviteHash(window.location.hash)?.token ?? '')
+      if (currentPage() !== 'grupos') setJoinedGroup(null)
+      setPage(currentPage()); setNotice(null)
+    }
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -60,6 +82,7 @@ export default function App() {
       if (version !== sessionVersion.current) return
       if (isSessionExpired(error)) {
         setUser(null)
+        setJoinedGroup(null)
         setSessionWarning('')
         setSessionStatus('ready')
         if (!initial) setNotice({ kind: 'warning', text: 'Sua sessão expirou. Entre novamente para continuar.' })
@@ -75,14 +98,15 @@ export default function App() {
 
   useEffect(() => {
     if (sessionStatus !== 'ready') return
-    if (user && (page === 'login' || page === 'cadastro')) navigate('meus-treinos')
-    else if (!user && (page === 'meus-treinos' || page === 'exercicios')) navigate('login')
-  }, [user, page, sessionStatus, navigate])
+    if (user && (page === 'login' || page === 'cadastro')) navigate(inviteToken ? 'convite' : 'meus-treinos')
+    else if (!user && ['meus-treinos', 'exercicios', 'grupos', 'perfil', 'seguranca'].includes(page)) navigate('login')
+  }, [user, page, sessionStatus, navigate, inviteToken])
 
   useEffect(() => {
-    document.title = `GymTC · ${user ? (page === 'exercicios' ? 'Exercícios' : 'Meus treinos') : page === 'cadastro' ? 'Criar conta' : 'Entrar'}`
+    const labels: Record<Page, string> = { login: 'Entrar', cadastro: 'Criar conta', 'meus-treinos': 'Meus treinos', exercicios: 'Exercícios', grupos: 'Grupos', convite: 'Convite', perfil: 'Meu perfil', seguranca: 'Segurança', 'esqueci-senha': 'Esqueci minha senha', 'redefinir-senha': 'Redefinir senha' }
+    document.title = `Iron Book · ${labels[page]}`
     // Mantém o destino acessível após a navegação; o CSS distingue título de controle.
-    if (user && page !== 'exercicios') pageTitle.current?.focus()
+    if (user && page === 'meus-treinos') pageTitle.current?.focus()
   }, [user?.id, page])
 
   useEffect(() => {
@@ -107,7 +131,7 @@ export default function App() {
     setSessionWarning('')
     setLogoutError('')
     setNotice(null)
-    navigate('meus-treinos')
+    navigate(inviteToken ? 'convite' : 'meus-treinos')
   }
 
   async function signOut() {
@@ -120,13 +144,14 @@ export default function App() {
       await postAuth('logout')
       sessionVersion.current += 1
       setUser(null)
+      setJoinedGroup(null)
       setNotice({ kind: 'success', text: 'Você saiu da sua conta.' })
-      navigate('login')
+      navigate('login', '')
     } catch (error) {
       if (isSessionExpired(error)) {
         setUser(null)
         setNotice({ kind: 'warning', text: 'Sua sessão expirou. Entre novamente para continuar.' })
-        navigate('login')
+        navigate('login', '')
       } else setLogoutError(error instanceof ApiError ? error.message : 'Não foi possível sair. Tente novamente.')
     } finally {
       logoutPending.current = false
@@ -137,15 +162,16 @@ export default function App() {
   return (
     <div className={`app ${user ? 'app--signed-in' : ''}`}>
       <header className="site-header">
-        <a className="brand" href={user ? '#/meus-treinos' : '#/login'} aria-label="GymTC, início">
-          <span className="brand-mark" aria-hidden="true">G</span><span>Gym<span className="brand-accent">TC</span></span>
+        <a className="brand" href={user ? '#/meus-treinos' : '#/login'} aria-label="Iron Book, início">
+          <span className="brand-mark" aria-hidden="true">IB</span><span>Iron <span className="brand-accent">Book</span></span>
         </a>
-        {user && <button type="button" className="button button--secondary" onClick={signOut} disabled={loggingOut}>{loggingOut ? 'Saindo…' : 'Sair'}</button>}
+        {user && <AccountMenu user={user} busy={loggingOut} onLogout={() => void signOut()} />}
       </header>
 
       {user && sessionStatus === 'ready' && <nav className="area-nav" aria-label="Área autenticada">
         <a href="#/meus-treinos" aria-current={page === 'meus-treinos' ? 'page' : undefined}>Meus treinos</a>
         <a href="#/exercicios" aria-current={page === 'exercicios' ? 'page' : undefined}>Exercícios</a>
+        <a href="#/grupos" aria-current={page === 'grupos' ? 'page' : undefined}>Grupos</a>
       </nav>}
 
       <main id="main-content">
@@ -157,30 +183,40 @@ export default function App() {
 
         {sessionStatus === 'ready' && <>
           {notice && <div className={`notice notice--${notice.kind}`} role="status">{notice.text}</div>}
+          {(page === 'esqueci-senha' || page === 'redefinir-senha') && <PasswordRecovery uid={page === 'redefinir-senha' ? recovery[0] : undefined} token={page === 'redefinir-senha' ? recovery[1] : undefined} loginHref={inviteToken ? inviteHref(inviteToken, 'login') : undefined} onReset={text => {
+            sessionVersion.current += 1; setUser(null); setNotice({ kind: 'success', text }); navigate('login')
+          }} />}
           {user ? <>
             {sessionWarning && <p className="notice notice--warning" role="status">{sessionWarning}</p>}
             {logoutError && <p className="notice notice--error" role="alert">{logoutError}</p>}
             {page === 'exercicios' && <ExerciseCatalog onSessionExpired={expireSession} />}
-            <section className="workouts" aria-labelledby="workouts-title" hidden={page === 'exercicios'}>
-            <p className="eyebrow">SEU ESPAÇO</p>
+            {page === 'perfil' && <Profile user={user} onSessionExpired={expireSession} onSaved={updatedUser => { sessionVersion.current += 1; setUser(current => current?.id === updatedUser.id ? updatedUser : current) }} />}
+            {page === 'seguranca' && <Security onSessionExpired={expireSession} />}
+            {page === 'grupos' && <Groups onSessionExpired={expireSession} initialId={joinedGroup} onInvite={token => {
+              setNotice(null); setJoinedGroup(null); navigate('convite', token)
+            }} />}
+            {page === 'convite' && <Invitation key={inviteToken} token={inviteToken} onSessionExpired={expireSession} onJoined={(group, alreadyMember) => {
+              setJoinedGroup(group.id)
+              setNotice({ kind: 'success', text: alreadyMember ? 'Você já participa deste grupo.' : 'Você entrou no grupo. Seus treinos continuam privados.' })
+              navigate('grupos')
+            }} onCancel={() => { setJoinedGroup(null); navigate('grupos') }} />}
+            <section className="workouts" aria-labelledby="workouts-title" hidden={page !== 'meus-treinos'}>
             <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
             <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
-            <NameEditor user={user} disabled={loggingOut} onSaved={updatedUser => {
-              sessionVersion.current += 1
-              setUser(current => current?.id === updatedUser.id ? updatedUser : current)
-            }} onSessionExpired={expireSession} />
             <Training disabled={loggingOut} onSessionExpired={expireSession} />
           </section>
-          </> : <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} onLogin={onLogin}
+          </> : page !== 'esqueci-senha' && page !== 'redefinir-senha' && <>
+          {inviteToken && <p className="notice notice--warning">Entre ou crie uma conta para consultar o convite. Você só entrará no grupo após confirmar.</p>}
+          <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} inviteToken={inviteToken} onLogin={onLogin}
             onRegistered={email => {
               setInitialEmail(email)
               setNotice({ kind: 'success', text: 'Conta criada com sucesso. Entre com seu e-mail e senha.' })
               navigate('login')
-            }} />}
+            }} /></>}
         </>}
       </main>
 
-      <footer>GymTC <span aria-hidden="true">·</span> Sua evolução, um treino de cada vez.</footer>
+      <footer>Iron Book <span aria-hidden="true">·</span> Sua evolução, um treino de cada vez.</footer>
     </div>
   )
 }

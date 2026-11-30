@@ -1,5 +1,118 @@
 # Registro de validação
 
+## Editor de enquadramento da foto (15/11/2026)
+
+Base `4c2b9ff`/`feat/groups-navigation`, PRs #7/#8/#9 conferidos abertos. Branch `feat/profile-photo-framing`, PR com base na branch do #9, dependente dele. Sem migração, dependência adicional, merge ou deploy. Nenhuma mudança em catálogo/demonstrações/fichas/progresso/grupos.
+
+- **63 testes de accounts aprovados em 30,350 s**, com todos os aplicativos instalados e PostgreSQL isolado `test_gymtc`, criado/removido pelo runner. Inclui **9 testes novos** de recorte: vertical/horizontal/quadrado e fora do centro; oito orientações EXIF e metadados; coordenadas incompletas/inválidas/fora da imagem/zoom excessivo; validação do original apesar de recorte pequeno; animação; transparência; reenquadramento de imagem antiga; acesso privado/CSRF real; falha simulada de gravação sem troca do arquivo anterior nem arquivo novo órfão. A mensagem genérica de falha interna é esperada no teste de rollback; a resposta não expõe a exceção.
+- Rodada inicial de 23 testes encontrou uma asserção de teste que esperava exceção, mas o handler existente corretamente devolvia 500 genérico. Corrigida a asserção; os 23 passaram. Após incluir transparência, a suíte de contas acima passou. A suíte completa de todos os domínios **não foi repetida**: alteração delimitada a fotos, com modelos de todos os apps carregados e checks sem exclusões.
+- `check --database default`: sem problemas/0 silenced. `makemigrations --check --dry-run`: sem mudanças. `migrate --check`: sem pendências no banco normal. Nenhuma foto existente foi regravada/migrada.
+- Testes Node `photo-crop.mjs` e `account.mjs`: aprovados no host e no Compose. Cobrem geometria/clamp/zoom/centro em vários formatos, pixels inteiros sem áreas vazias, contrato EXIF da preparação (bitmap simulado), fechamento de recurso, arquivo privado, multipart original + coordenadas/CSRF, erro de sessão, HTML do perfil e ação Ajustar enquadramento. **Não são testes de interação/foco/layout nem decodificação EXIF real em navegador.** Pillow usa imagens reais em memória nos testes de API.
+- Após o ajuste final de arredondamento do limite 4× e término do arraste por ponteiro, os **9 testes específicos de recorte passaram em 1,048 s**, junto com o teste Node de geometria e o build final no Compose. Não se repetiu a suíte inteira sem necessidade.
+- Build TypeScript/Vite: aprovado no host e no contêiner com Node fixado. Artefatos, fixtures e arquivos auxiliares permanecem ignorados pelo Git.
+- A instância auxiliar de interface chegou a ter migrações aplicadas e saúde `ok` pelo Vite, em banco `gymtc_photo_ui_20261115`, portas 8001/5174 e mídia temporária separados. Conta/imagens sintéticas somente nesse ambiente. Encerrados os dois contêineres auxiliares e removido somente esse banco descartável; serviços/volumes de uso normal preservados.
+- Snapshot de preservação antes/depois: contagens e hashes iguais nos 12 modelos comparados e nas **24 mídias** do volume normal. A projeção histórica do snapshot exclui apenas `User.photo`; nenhum upload/remoção/alteração de perfil foi feito no ambiente normal. As fotos fazem parte da comparação dos arquivos. Fixture e conta de interface ficaram fora desse banco/volume; arquivos sintéticos locais estão ignorados.
+- **Navegador bloqueado:** inventário do Edge disponível, host direto indisponível. Ao tentar ativar a janela para iniciar o fluxo, a ferramenta encerrou o controle por não conseguir confirmar a URL atual com segurança. Nenhuma tentativa alternativa para contornar o bloqueio. **Não validado neste editor:** mouse, toque, Tab/Escape/retorno de foco, aparência desktop/celular, cancelamento/erro de upload interativos e comparação visual entre prévia/perfil/cabeçalho. Esses pontos têm [roteiro manual](profile-photo-framing.md#roteiro-manual-pendente-no-navegador). A revisão visual das entregas anteriores permanece registrada abaixo e não conta como teste deste editor.
+
+## Reorganização — entrega 3 e revisão integrada (15/11/2026)
+
+Branch feat/groups-navigation sobre 2bb40c3/PR #8, que depende de #7/#6/#5. Grupos separados de fichas e perfil em PR próprio; sem merge/deploy.
+
+- **221 testes completos aprovados em 138,322 s**, todos os apps/PostgreSQL isolado/0 silenced. Na etapa anterior, 220 passaram; o caso adicional cobre checksum PNG inválido, confirmado em memória como SyntaxError do Pillow e agora respondido com 400 sem gravar foto. Essa pequena correção de integração foi isolada em commit próprio da branch final.
+- **29 testes de grupos aprovados em 5,762 s**, incluindo três contas, privacidade, CSRF, convites, revogação, concorrência e compartilhamento explícito. Não houve mudança de modelos/permissões de grupos.
+- check --database default sem problemas; makemigrations --check sem mudanças; migrate --check sem pendências. A única migração nova da sequência é accounts/0002, já aplicada no banco existente.
+- Os **quatro testes Node** (groups, account, progress, demonstrations) e o **build TypeScript/Vite** passaram no Compose com Node fixado; build/contratos também foram executados no host durante as etapas. HTML inicial de listagem/detalhes de grupos tem uma visualização por vez; testes de HTML não simulam cliques.
+- Comparação final: contagens/hashes dos **12 modelos existentes e 21 arquivos / 9.823.586 bytes** iguais ao início, projetando os campos anteriores do usuário. Nome/senha/sessões, grupos/convites, fichas/sessões/séries e mídias preservados. Nenhum fixture, foto, convite, treino ou e-mail de teste criado no banco normal. Arquivos de validação locais ignorados pelo Git.
+- Código de ExerciseCatalog, ExerciseGroups, Demonstrations e SessionRunner igual à base. A função Invitation foi comparada integralmente e permaneceu igual. CSS novo usa classes próprias; a atualização assíncrona de perfil confere a identidade ainda conectada antes de aplicar resposta.
+
+### Retomada após interrupção
+
+Após Esc e a interface de controle permanecer em Reconectando, a retomada confirmou a branch feat/groups-navigation, o commit local 3c82b45 (PNG/teste) e as alterações de grupos ainda sem commit. PR #7/92a12f3 e #8/2bb40c3 conferidos no remoto, abertos e sem merge. Não houve troca de branch ou descarte.
+
+Não havia testes/builds em execução: no backend, somente runserver e seu recarregador; no frontend, somente o Vite. O processo Docker observado era da própria inspeção, sem auxiliar travado a encerrar. A suíte de 221 testes, os quatro scripts Node e o build já haviam terminado com sucesso antes da interrupção; não foram repetidos, nem a revisão visual. O tamanho das mídias neste registro foi corrigido usando o snapshot existente: 9.823.586 bytes, com igualdade antes/depois já confirmada.
+
+### Revisão visual realmente executada
+
+A conexão direta de navegador continuou sem host, mas **o controle nativo do Edge funcionou**. Janela ativada, desktop (960 e depois 1920px) e **emulação 400 × 800**, dimensões confirmadas na ferramenta do navegador. Não equivale a teste em celular físico.
+
+Observados: menu/perfil/e-mail somente consulta; foco visível por Tab e títulos sem contorno; Fichas/Progresso separados; cartões de grupos, nome/descrição como cabeçalho, entrada em Atividades, Membros e Configurações distintos; convites anteriores recolhidos; edição em página própria, Tab no nome e Cancelar sem alterações. Nenhum botão destrutivo/Salvar/Gerar convite foi acionado no grupo real.
+
+No catálogo aprovado, busca por nome trouxe dois exercícios reais, agrupamento preservado, um botão Ver execução habilitado e outro desabilitado com a mensagem. Um **GIF existente** abriu no modal em 400 × 800, carregou a imagem, alternou Reproduzir/Parar, mostrou Animação parada ao parar e fechou por Escape; a captura confirmou retorno de foco visível ao botão. Busca foi limpa (56 exercícios novamente) e ferramentas de desenvolvedor fechadas ao terminar. Nenhum arquivo/status/crédito mudou.
+
+Limites reais: não alterei senha/foto, criei conta ou excluí ficha real no navegador. Esses fluxos, preservação de histórico e permissões foram testados por API/banco/armazenamento isolados; roteiro manual completo em experience-reorganization.md. Vídeo no navegador, celular físico e fluxo completo com três contas no navegador não foram validados. A ferramenta tem atraso de atualização/limitações de geometria, especialmente na emulação reduzida; não foi usado acesso alternativo para contornar segurança.
+
+## Reorganização — entrega 2: fichas e progresso (15/11/2026)
+
+Branch feat/workouts-and-progress, base 92a12f3 do PR #7; dependência #7 → #6 → #5, sem merge/deploy. Não há migração ou dependência nova.
+
+- **85 testes de workouts aprovados**; suíte completa: **220 aprovados em 61,729 s**, todos os apps/0 silenced/PostgreSQL isolado. 13 novos cobrem exclusão/propriedade/CSRF/rollback, preservação de sessões/séries/compartilhamentos, corrida real início/exclusão, origens renomeadas/inativas/removidas, IDs com nome igual, séries parciais e paginação/quantidade de consultas.
+- Progresso de exercício: 21 ocorrências em páginas 20+1, **5 consultas com autenticação**, sem N+1; sessões resumidas **4 consultas**, sem carregar séries. Campos históricos comparados sem mutação.
+- check sem problemas, makemigrations --check sem mudanças, migrate --check aprovado. Build e Node de conta/progresso/demonstrações aprovados. As quatro asserções antigas de histórico foram atualizadas para results; o teste antigo que proibia DELETE foi ajustado à autorização nova, mantendo validação de status no payload.
+- Revisão parcial pelo Edge nativo: Meus treinos sem editor de nome/histórico empilhado, Fichas/Progresso separados, lista ativa vazia da conta existente, seletor de origem e navegação. **Emulação responsiva ativada, largura 400 e altura 800 confirmadas na ferramenta do Edge**, com captura da tela de Progresso. Janela desktop restaurada depois. Nenhuma ficha, série, publicação ou mídia real foi alterada.
+- Limites: ferramenta nativa tem geometria de cliques imprecisa na emulação escalada; não concluí o fluxo de edição/retomada/exclusão com registros no navegador. Esses fluxos passaram na API isolada e têm roteiro manual. A visualização móvel não equivale a teste em aparelho físico.
+
+## Reorganização — entrega 1: perfil e segurança (15/11/2026)
+
+Base: feat/private-friend-groups/62cfde7; PRs #5 e #6 abertos, sem alterações locais antes da tarefa. Branch própria feat/profile-and-security. O anexo disponível continha somente texto; não havia os quatro prints mencionados.
+
+- **207 testes completos aprovados em 47,990 s**, todos os apps e PostgreSQL isolado. Inclui 14 testes novos: foto real/transformação/privacidade/substituição/remoção, CSRF, senha atual/validadores/confirmação/sessões, resposta uniforme, e-mail real de teste em locmem/console, expiração/uso único/duas confirmações simultâneas e migração de conta antiga.
+- `check --database default` sem problemas/0 silenced; `makemigrations --check --dry-run` sem mudanças. `accounts/0002_user_photo` gerada e aplicada aditivamente no banco existente. Backend reconstruído com Pillow 13.0.0 via lock/hashes; sem outras versões alteradas.
+- Build TypeScript/Vite e testes Node de conta e demonstrações aprovados. As três asserções antigas de resposta foram atualizadas para incluir photo_url. Dois testes históricos de migração passaram a declarar também a versão histórica de accounts, mantendo banco/modelo histórico consistentes; sem editar migrações antigas ou retirar testes.
+- Contagens/hashes de **12 modelos existentes e 21 arquivos** idênticos antes/depois. A comparação projeta os campos antigos de User (novo photo vazio conferido por teste de migração). Nenhum usuário, foto, e-mail, exercício ou fixture criado no banco normal para validar.
+- Navegador direto sem host, mas **controle nativo do Edge funcionou após ativar a janela**. Observados menu com Meu perfil/Segurança/Sair, perfil com e-mail somente leitura/editor de nome e imagem, título sem contorno; Tab mostrou foco visível em Editar nome. Sem alterar conta real. Upload/troca/reset completos e viewport móvel ainda não validados interativamente nesta entrega; cobertos por API/testes e roteiro manual. A janela inicialmente estava em erro antigo de rede do Admin; não houve alteração do cadastro aberto.
+
+## Entrega 2 — grupos privados de amigos (14/11/2026)
+
+Branch `feat/private-friend-groups`, criada de `7194c05` da entrega 1. PR com base `feat/local-pending-demonstrations`, dependente do PR #5 aberto. Sem merge/deploy. Sem dependências adicionais.
+
+| Verificação executada | Resultado |
+| --- | --- |
+| Suíte completa final no Compose/PostgreSQL 17.11 | **193 testes aprovados em 26,742 s**, todos os apps carregados/0 silenced. Inclui 29 novos testes de grupos com responsável, membro e não membro. |
+| Segurança e regras de grupos | Isolamento/404 inclusive superusuário não membro, CSRF real em todas as escritas, campos administrativos rejeitados, prévia sem autoentrada, token só como hash, origem configurada, validade/revogação, repetição e duas aceitações concorrentes em conexões separadas. |
+| Compartilhamento | Conclusão pelo fluxo real da API não compartilha automaticamente; escolha explícita/idempotência; sessão própria concluída exigida; payload mínimo; nome vazio seguro; somente autor remove; saída/remoção/encerramento retiram publicações sem alterar sessões/histórico. Reentrada não restaura publicações. |
+| Paginação/consultas | 21 atividades em páginas 20+1; **6 consultas** incluindo autenticação, grupo, participação, contagem e página, sem consulta por cartão. |
+| Django e migrações | `check --database default`: 0 problemas/0 silenced. `makemigrations --check --dry-run`: sem alterações. `migrate --plan`: apenas challenges/0001_initial. `migrate --noinput`: OK no banco existente; `migrate --check`: sem pendências. |
+| Preservação no banco/volume reais | Contagens e hashes de oito modelos pessoais e **17 arquivos / 8.706.698 bytes** idênticos antes/depois da migração e recriação só do backend. Nada cadastrado automaticamente no banco normal; testes usam test_gymtc e mídia temporária. |
+| Compose | `config --quiet` aprovado; backend/db saudáveis, frontend em execução. APP_PUBLIC_ORIGIN local e modo de demonstrações pendentes efetivos, verificados sem imprimir segredos. |
+| HTTP real pelo Vite | `/` e `/api/health/`: 200; GET `/api/groups/` anônimo: 403/not_authenticated; POST de prévia sem CSRF: 403/csrf_failed. Nenhuma escrita de produto realizada no banco normal. |
+| Frontend | TypeScript/Vite build aprovado no host e no contêiner (Node fixado do projeto). `tests/groups.mjs`: contratos HTTP de todos os métodos de grupos, CSRF renovado por escrita, token fora da URL, payload mínimo, paginação, sessão expirada e HTML inicial aprovados em ambos. `tests/demonstrations.mjs`: botões e guardas do modal aprovados em ambos. Não são testes de cliques/foco/layout. |
+| Navegador | Inventário informou `The browser access host is unavailable`, sem aba GymTC selecionável. **Não validado**: reprodução, teclado, foco, fluxo interativo ou responsividade em navegador desktop/celular. Roteiro restante em groups.md. |
+
+A primeira rodada de grupos encontrou o formato incorreto de erro para campos extras e problemas nos fixtures/teste de rollback; corrigidos antes dos resultados aprovados. Uma execução completa de 188 testes passou. Após ampliar a cobertura, a rodada de 193 foi interrompida ao recriar o backend para carregar a origem configurada. Foi repetida com o serviço estável e **passou integralmente**; o runner recriou somente o banco isolado test_gymtc deixado pela interrupção. O banco normal gymtc não foi limpo/recriado. As mensagens genéricas de falha interna na execução aprovada são falhas simuladas de testes de rollback/banco, sem detalhes sensíveis.
+
+## Entrega 1 — modal e orientação de halteres (14/11/2026)
+
+Base: PR #5 aberto, branch `feat/local-pending-demonstrations`. Modal com apenas Fechar no topo, um controle de animação e espaço “Animação parada”. Mantidos Escape, contenção/retorno de foco, pausa ao fechar e vídeo nativo. Orientação passa a peso de cada halter; dados antigos não foram convertidos.
+
+Executado: 36 testes de demonstrações no PostgreSQL de testes do Compose, `check --database default` (0 problemas/0 silenced), verificação Node de HTML/guardas do modal e `npm run build`, todos aprovados. Nenhuma migração ou escrita no banco normal nesta entrega.
+
+A ferramenta informou `The browser access host is unavailable`; não havia aba GymTC selecionável no inventário. Sem revisão visual/interativa de desktop, celular, Tab/Escape ou reprodução nesta etapa. As guardas de código não substituem esse teste. Roteiro: abrir GIF, reproduzir/parar mantendo modal, Fechar/Escape e retorno ao botão; vídeo deve parar ao fechar; conferir carga por halter sem alterar valores antigos.
+
+## Etapa 10 — demonstrações pendentes no desenvolvimento local
+
+Branch `feat/local-pending-demonstrations`, criada da **main atual** em `c01ac30c58e19caa01d8dfa321f03fc1c0e8bbcf`, com os PRs #1–#4 já integrados. As duas solicitações incompletas/interrompidas anteriores não geraram commits; a implementação segue o pedido de modo local explícito. Código/documentação/instruções foram inspecionados, não havia alterações locais rastreadas nem AGENTS.md. Nenhum merge/deploy foi executado nesta tarefa.
+
+| Verificação realmente executada | Resultado |
+| --- | --- |
+| Testes pertinentes de demonstrações locais/revisão/entrega | **36 testes aprovados**, incluindo 8 novos |
+| Suíte completa, todos os aplicativos | **164 testes aprovados em 36,120 s**, em banco isolado criado/removido pelo Django |
+| Django `check --database default`, `makemigrations --check --dry-run` e `migrate --check` | Sem problemas/0 silenced, sem mudanças de modelo ou migração pendente |
+| `npm run build` | TypeScript/Vite aprovados, 27 módulos |
+| `frontend/tests/demonstrations.mjs` no host e no contêiner frontend | HTML real do React aprovado: habilitado/desabilitado/origem nula, labels, aria-describedby, type=button, catálogo/seletor compactos, ordem Adicionar/Ver execução e dados preservados |
+| GIF e MP4 sintéticos reais | Padrões de cores 32×32, dois frames, gerados e **decodificados com sucesso**; 1.447 bytes GIF e 2.001 bytes MP4/H.264; bytes completos e Range entregues nos testes |
+| Compose e ativação real | `config --quiet` aprovado; recriado somente o backend com DEBUG=true e ALLOW_PENDING_DEMONSTRATIONS=true; backend/db saudáveis e frontend em execução |
+| Preservação antes/depois da ativação | Contagens e hashes de todos os registros dos oito modelos/tabelas e do arquivo de mídia existente permaneceram idênticos; nenhum status/crédito preenchido ou alterado |
+| Leitura em processo da mídia real já cadastrada | Pendente: detalhes 200, arquivo GIF 200 e 180.656 bytes; identidade comum não persistida fornecida pelo APIRequestFactory, sem criar sessão/usuário ou alterar o registro |
+| Acesso ao navegador | Host direto indisponível; mesmo após o usuário deixar GymTC ativo no Edge, a ferramenta bloqueou a seleção da janela por não conseguir confirmar a URL com segurança |
+
+Os novos testes em `exercises/test_local_demonstrations.py` usam POST multipart real do Admin com CSRF, salvam GIF e MP4 como pending sem créditos e confirmam disponibilidade imediata para usuário comum no catálogo, ficha, sessão, detalhes e arquivo. A matriz DEBUG/opção confirma que **ambos** são necessários; autorizado com créditos continua disponível fora do modo local. Também cobre ausência de mídia/status inválido, autenticação/CSRF mantidos, links/provedores, validações e exigências do Admin para autorizar, help text condicional e leitura sem mutação de ficha/sessão/séries/revisão.
+
+O teste de HTML não executa clique, foco, playback ou layout de navegador. O cliente de testes de arquivo consome os streams; uma primeira execução identificou fechamento indevido da conexão transacional pelo fechamento manual de respostas no próprio teste, corrigido antes das execuções aprovadas. Os logs 403/404/405 e as quatro mensagens genéricas de erro de banco da suíte são respostas/falhas simuladas esperadas pelos testes, não falhas da execução final.
+
+Os fixtures próprios estão codificados em `local_media_fixtures.py`, sem conteúdo técnico de exercício ou atribuições inventadas. O codificador `imageio-ffmpeg 0.6.0` foi instalado **somente em .local/validation/media-tools**, ignorado pelo Git, para gerar/decodificar os arquivos; não há nova dependência do app, lock alterado ou necessidade dele para executar os testes. Nenhum fixture foi associado ao catálogo normal. O banco normal manteve **1 usuário, 5 sessões de autenticação, 56 exercícios, 1 ficha, 1 item, 1 sessão de treino, 1 exercício de sessão, 2 séries e 1 arquivo de mídia**.
+
+**Limite de aceitação visual:** a janela foi identificada pelo título GymTC após a ajuda do usuário, mas `cua.getApp` encerrou a automação por não conseguir validar a URL atual. Não se tentou contornar a proteção. **Modal, reprodução/fechamento reais no navegador, navegação por teclado e celular simulado não foram validados nesta tarefa.** A decodificação dos arquivos, o HTML e a leitura em processo da mídia existente não substituem esse teste. A prévia administrativa e o fluxo do app têm roteiro manual em [local-demonstrations.md](local-demonstrations.md). Nenhum servidor auxiliar ou monitoramento novo ficou ativo; apenas o backend Compose já existente foi recriado para carregar a opção solicitada.
+
 ## Etapa 9 — revisão de permissão e rascunhos de demonstração
 
 Executada em **14/11/2026**, na branch `feat/demonstration-permission-review`, criada sobre `origin/feat/last-exercise-performance` em `fec50bffb5fb37e6c01457268501e43016b72d30`. Os PRs #1/#2/#3 estavam abertos; o novo PR usa a branch do #3 como base. A dependência incremental e a atualização no notebook estão em [exercise-demonstrations.md](exercise-demonstrations.md). Instruções/documentação/código foram inspecionados antes das alterações; não há AGENTS.md no checkout.
