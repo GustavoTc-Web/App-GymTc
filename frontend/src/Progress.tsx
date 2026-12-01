@@ -4,6 +4,7 @@ import type { ExerciseProgress, PageResult, ProgressOrigin, SessionSummary, Work
 import { duration, sessionDate } from './SessionRunner'
 import ShareCompletion from './ShareCompletion'
 import WorkoutProgress from './WorkoutProgress'
+import CardioProgress from './CardioProgress'
 
 type Props = { version: number; onSessionExpired: () => void }
 function errorText(error: unknown) { return error instanceof ApiError ? error.message : 'Não foi possível carregar o progresso. Verifique a conexão e tente novamente.' }
@@ -47,19 +48,30 @@ function ExerciseSessionCards({ records }: { records: ExerciseProgress[] }) {
 
 export default function Progress({ active = true, ...props }: Props & { active?: boolean }) {
   const [view, setView] = useState<'exercise' | 'workout' | 'sessions'>('exercise')
+  const [area, setArea] = useState<'strength' | 'cardio'>('strength')
+  const [cardioOpened, setCardioOpened] = useState(false)
   return <section className="progress-page" aria-labelledby="progress-title">
     <header className="progress-page-heading">
       <h2 id="progress-title">Progresso</h2>
       <p>Histórico e evolução dos seus treinos</p>
     </header>
-    <nav className="section-tabs progress-filters" aria-label="Consultar progresso">
-      <button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button>
-      <button type="button" className="button button--secondary" aria-pressed={view === 'workout'} onClick={() => setView('workout')}>Por ficha</button>
-      <button type="button" className="button button--secondary" aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessões</button>
+    <nav className="section-tabs progress-areas" aria-label="Tipo de progresso">
+      <button type="button" className="button button--secondary" aria-pressed={area === 'strength'} onClick={() => setArea('strength')}>Musculação</button>
+      <button type="button" className="button button--secondary" aria-pressed={area === 'cardio'} onClick={() => { setArea('cardio'); setCardioOpened(true) }}>Cardio</button>
     </nav>
-    <div hidden={view !== 'exercise'}><ExerciseHistory {...props} /></div>
-    <div hidden={view !== 'sessions'}><SessionHistory {...props} /></div>
-    {view === 'workout' && <WorkoutProgress {...props} active={active} />}
+    <div hidden={area !== 'strength'}>
+      <nav className="section-tabs progress-filters" aria-label="Consultar progresso de musculação">
+        <button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button>
+        <button type="button" className="button button--secondary" aria-pressed={view === 'workout'} onClick={() => setView('workout')}>Por ficha</button>
+        <button type="button" className="button button--secondary" aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessões</button>
+      </nav>
+      <div hidden={view !== 'exercise'}><ExerciseHistory {...props} /></div>
+      <div hidden={view !== 'sessions'}><SessionHistory {...props} /></div>
+      {view === 'workout' && <WorkoutProgress {...props} active={active && area === 'strength'} />}
+    </div>
+    {cardioOpened && <div hidden={area !== 'cardio'}>
+      <CardioProgress active={active && area === 'cardio'} onSessionExpired={props.onSessionExpired} />
+    </div>}
   </section>
 }
 

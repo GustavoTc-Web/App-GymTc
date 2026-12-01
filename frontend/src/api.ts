@@ -190,6 +190,29 @@ export function getWeeklyRoutine(signal: AbortSignal) {
   return request<WeeklyRoutineResponse>('workouts/routine/', { signal })
 }
 
+export type CardioInput = { modality: string; performed_on: string; duration_minutes: number; distance_km: string | null }
+export type CardioSession = CardioInput & { id: number; modality_label: string; pace_seconds_per_km: number | null }
+export type CardioWeek = { starts_on: string; minutes: number; sessions: number }
+export type CardioPage = PageResult<CardioSession> & {
+  today: string
+  weeks: CardioWeek[]
+  modalities: { value: string; label: string }[]
+}
+
+export function getCardio(modality: string, page: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ page: String(page) })
+  if (modality) query.set('modality', modality)
+  return request<CardioPage>(`workouts/cardio/?${query}`, { signal })
+}
+
+export function saveCardio(id: number | null, data: CardioInput) {
+  return write<CardioSession>(id === null ? 'POST' : 'PUT', id === null ? 'workouts/cardio/' : `workouts/cardio/${id}/`, data)
+}
+
+export function deleteCardio(id: number) {
+  return write<{ detail: string }>('DELETE', `workouts/cardio/${id}/`, {})
+}
+
 export function saveWeeklyRoutine(data: WeeklyRoutine) {
   return write<WeeklyRoutineResponse>('PUT', 'workouts/routine/', data)
 }
