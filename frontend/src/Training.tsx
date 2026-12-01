@@ -57,9 +57,12 @@ export default function Training({ disabled, onSessionExpired }: Props) {
     } finally { starting.current = false }
   }
 
-  function resume() {
+  function resume(sessionId?: number) {
     setArea('fichas'); setRunning(true)
-    if (!current) setAttempt(value => value + 1)
+    if (!current || (sessionId !== undefined && current.id !== sessionId)) {
+      setCurrent(null)
+      setAttempt(value => value + 1)
+    }
   }
   return <div className="training-space">
     <nav className="section-tabs training-tabs" aria-label="Meus treinos"><button type="button" className="button button--secondary" aria-pressed={area === 'fichas'} onClick={() => setArea('fichas')}>Fichas</button><button type="button" className="button button--secondary" aria-pressed={area === 'progresso'} onClick={() => { setArea('progresso'); setProgressOpened(true) }}>Progresso</button></nav>
@@ -68,14 +71,15 @@ export default function Training({ disabled, onSessionExpired }: Props) {
     <div hidden={area !== 'fichas'}>
       {notice && <p className="notice notice--success" role="status">{notice}</p>}
       {completedId !== null && <ShareCompletion key={completedId} sessionId={completedId} onSessionExpired={onSessionExpired} />}
-      {current && !running && <section className="current-workout" aria-label="Treino em andamento"><div><h2>Treino em andamento</h2><p>{current.workout_name} · {sessionDate(current.started_at)}</p></div><button type="button" className="button button--primary" disabled={disabled} onClick={resume}>Continuar treino</button></section>}
+      {current && !running && <section className="current-workout" aria-label="Treino em andamento"><div><h2>Treino em andamento</h2><p>{current.workout_name} · {sessionDate(current.started_at)}</p></div><button type="button" className="button button--primary" disabled={disabled} onClick={() => resume()}>Continuar treino</button></section>}
       {current && <div hidden={!running}><SessionRunner key={current.id} session={current} disabled={disabled} onBack={() => setRunning(false)} onSessionExpired={onSessionExpired} onEnded={result => {
         setCurrent(null); setRunning(false)
         setCompletedId(result.status === 'completed' ? result.id : null)
         setNotice(result.status === 'completed' ? 'Treino concluído e salvo. Você pode consultá-lo em Progresso.' : 'Treino cancelado.')
         setHistoryVersion(value => value + 1)
       }} /></div>}
-      <div hidden={current !== null && running}><Workouts disabled={disabled} onSessionExpired={onSessionExpired} onStart={start} startDisabled={loading || !!error || current !== null} onResume={resume} /></div>
+      <div hidden={current !== null && running}><Workouts disabled={disabled} onSessionExpired={onSessionExpired} onStart={start}
+        startDisabled={loading || !!error || current !== null} onResume={resume} sessionVersion={`${current?.id ?? ''}:${historyVersion}`} /></div>
     </div>
     {progressOpened && <div hidden={area !== 'progresso'}><Progress active={area === 'progresso'} version={historyVersion} onSessionExpired={onSessionExpired} /></div>}
   </div>

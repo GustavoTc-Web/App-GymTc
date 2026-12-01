@@ -14,7 +14,7 @@ function payload(drafts: Draft[]): SetInput[] {
   return drafts.map(set => ({ id: set.id, load_kg: set.load.trim() === '' ? null : set.load.trim().replace(',', '.'), repetitions: set.repetitions.trim() === '' ? null : set.repetitions, completed: set.completed }))
 }
 export function sessionDate(value: string) {
-  return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+  return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 }
 export function duration(seconds: number | null) {
   if (seconds === null) return 'Em andamento'

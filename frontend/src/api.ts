@@ -184,7 +184,13 @@ export function getWorkouts(status: 'active' | 'archived' | 'all', signal: Abort
 }
 
 export type WeeklyRoutine = { name: string; days: (number | null)[] }
-type WeeklyRoutineResponse = { routine: WeeklyRoutine | null; today: number }
+type RoutineSession = { id: number; status: 'in_progress' | 'completed' }
+export type WeeklyRoutineResponse = {
+  routine: WeeklyRoutine | null
+  today: number
+  dates: string[]
+  sessions: (RoutineSession | null)[]
+}
 
 export function getWeeklyRoutine(signal: AbortSignal) {
   return request<WeeklyRoutineResponse>('workouts/routine/', { signal })
@@ -293,8 +299,8 @@ export function getProgressWorkouts(signal: AbortSignal) {
 export function getWorkoutProgress(id: number, weeks: '4' | '12', signal: AbortSignal) {
   return request<WorkoutProgress>(`workouts/progress/workouts/${id}/?weeks=${weeks}`, { signal })
 }
-export function getWorkoutSession(id: number) {
-  return request<WorkoutSession>(`workouts/sessions/${id}/`)
+export function getWorkoutSession(id: number, signal?: AbortSignal) {
+  return request<WorkoutSession>(`workouts/sessions/${id}/`, { signal })
 }
 
 export type LastPerformance = {

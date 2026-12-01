@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -8,7 +8,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from exercises.models import Exercise
-from .models import WeeklyRoutine, WeeklyRoutineDay, Workout, WorkoutExercise
+from .models import WeeklyRoutine, WeeklyRoutineDay, Workout, WorkoutExercise, WorkoutSession
 
 
 class WeeklyRoutineTests(TestCase):
@@ -37,10 +37,14 @@ class WeeklyRoutineTests(TestCase):
 
     def test_week_is_persisted_monday_first_and_rest_is_null(self):
         with patch("django.utils.timezone.now", return_value=datetime(2026, 11, 24, 1, tzinfo=timezone.utc)):
-            self.assertEqual(self.client.get(self.url).json(), {"routine": None, "today": 1})
+            empty = self.client.get(self.url).json()
+            self.assertIsNone(empty["routine"])
+            self.assertEqual(empty["today"], 1)
+            self.assertEqual(empty["sessions"], [None] * 7)
             result = self.write("put", self.url, {**self.data, "name": "  PPL – Upper/Lower  "})
             self.assertEqual(result.status_code, 200)
-            self.assertEqual(result.json(), {"routine": self.data, "today": 1})
+            self.assertEqual(result.json()["routine"], self.data)
+            self.assertEqual(result.json()["dates"], [f"2026-11-{day}" for day in range(23, 30)])
             response = self.client.get(self.url)
             self.assertEqual(response.json(), result.json())
             self.assertIn("no-store", response["Cache-Control"])
@@ -99,3 +103,49 @@ class WeeklyRoutineTests(TestCase):
         self.assertEqual(self.client.get(self.url).json()["routine"]["days"], self.days)
         self.assertEqual(self.write("delete", detail, {}).status_code, 200)
         self.assertEqual(self.client.get(self.url).json()["routine"]["days"], [None, self.pull.pk, None, None, None, None, None])
+
+    def create_session(self, workout, started_at, ended_at=None, status="completed", owner=None):
+        session = WorkoutSession.objects.create(
+            owner=owner or self.user, source_workout=workout, workout_name=workout.name, start_key=uuid4(),
+        )
+        WorkoutSession.objects.filter(pk=session.pk).update(started_at=started_at, ended_at=ended_at, status=status)
+        return session.pk
+
+    def test_uses_saved_sessions_for_the_same_date_workout_and_owner(self):
+        with patch("workouts.routine_views.timezone.localdate", return_value=date(2026, 12, 1)):
+            saved = self.write("put", self.url, self.data).json()
+            self.assertEqual(saved["today"], 2)
+            self.assertEqual(saved["sessions"], [None] * 7)
+            start = datetime(2026, 12, 1, 2, 40, tzinfo=timezone.utc)  # Segunda 23h40 em São Paulo.
+            self.create_session(self.pull, start, start + timedelta(minutes=5))
+            # O início foi na segunda, mas o histórico mostra a conclusão na terça.
+            completed = self.create_session(self.pull, start, start + timedelta(minutes=35))
+            self.create_session(self.pull, start, start + timedelta(minutes=40), status="cancelled")
+            same_name = Workout.objects.create(owner=self.user, name=self.pull.name)
+            self.create_session(same_name, start, start + timedelta(minutes=45))
+            self.create_session(self.pull, start, start + timedelta(minutes=50), owner=self.other)
+            self.assertEqual(self.client.get(self.url).json()["sessions"], [
+                None, {"id": completed, "status": "completed"}, None, None, None, None, None,
+            ])
+            ongoing = self.create_session(self.pull, start + timedelta(hours=3), status="in_progress")
+            self.assertEqual(self.client.get(self.url).json()["sessions"][1], {"id": ongoing, "status": "in_progress"})
+
+    def test_completed_tuesday_survives_new_login_and_does_not_block_next_week(self):
+        first_tuesday = date(2026, 12, 1)
+        start = datetime(2026, 12, 1, 13, tzinfo=timezone.utc)
+        with patch("workouts.routine_views.timezone.localdate", return_value=first_tuesday):
+            self.assertEqual(self.write("put", self.url, self.data).status_code, 200)
+            self.create_session(self.pull, start, start + timedelta(minutes=20))
+            latest = self.create_session(self.pull, start, start + timedelta(minutes=35))
+            self.client.logout()
+            self.client.force_login(self.user)
+            self.assertEqual(self.client.get(self.url).json()["sessions"][1], {"id": latest, "status": "completed"})
+            summary = self.client.get(reverse("workouts:session-detail", args=[latest]))
+            self.assertEqual(summary.json()["source_workout"], self.pull.pk)
+        with patch("workouts.routine_views.timezone.localdate", return_value=first_tuesday + timedelta(weeks=1)):
+            response = self.client.get(self.url).json()
+            self.assertEqual(response["dates"][1], "2026-12-08")
+            self.assertIsNone(response["sessions"][1])
+            started = self.write("post", reverse("workouts:sessions"), {"workout_id": self.pull.pk, "start_key": str(uuid4())})
+            self.assertEqual(started.status_code, 201, started.data)
+            self.assertEqual(started.json()["workout_name"], "Pull")

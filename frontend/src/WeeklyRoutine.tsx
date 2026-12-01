@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import WorkoutEditor from './WorkoutEditor'
-import { ApiError, getWeeklyRoutine, isSessionExpired, saveWeeklyRoutine } from './api'
-import type { WeeklyRoutine as Routine, Workout } from './api'
+import WorkoutSessionSummary from './WorkoutSessionSummary'
+import { ApiError, getWeeklyRoutine, getWorkoutSession, isSessionExpired, saveWeeklyRoutine } from './api'
+import type { WeeklyRoutine as Routine, WeeklyRoutineResponse, Workout, WorkoutSession } from './api'
 import './weekly-routine.css'
 
 const weekdays = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
@@ -14,17 +15,19 @@ type Props = {
   disabled: boolean
   startDisabled: boolean
   onStart: (workout: Workout) => void
+  onResume: (sessionId: number) => void
+  sessionVersion: string
   onSessionExpired: () => void
   onWorkoutCreated: (workout: Workout) => void
   onEditingChange: (editing: boolean) => void
 }
 
 export default function WeeklyRoutine({
-  workouts, workoutsLoading, disabled, startDisabled, onStart, onSessionExpired, onWorkoutCreated, onEditingChange,
+  workouts, workoutsLoading, disabled, startDisabled, onStart, onResume, sessionVersion, onSessionExpired, onWorkoutCreated, onEditingChange,
 }: Props) {
-  const [routine, setRoutine] = useState<Routine | null>(null)
-  const [today, setToday] = useState(0)
-  const [selected, setSelected] = useState(0)
+  const [week, setWeek] = useState<WeeklyRoutineResponse | null>(null)
+  const [selectedDay, setSelectedDay] = useState<number | null>(null)
+  const [summary, setSummary] = useState<number | null>(null)
   const [draft, setDraft] = useState<Routine | null>(null)
   const [createFor, setCreateFor] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
@@ -39,6 +42,9 @@ export default function WeeklyRoutine({
   const focusDay = useRef<number | null>(null)
   const dayInputs = useRef<(HTMLSelectElement | null)[]>([])
   const byId = new Map(workouts.map(workout => [workout.id, workout]))
+  const routine = week?.routine ?? null
+  const today = (week?.today ?? 1) - 1
+  const selected = selectedDay ?? today
 
   useEffect(() => {
     mounted.current = true
@@ -51,16 +57,14 @@ export default function WeeklyRoutine({
     setError('')
     void getWeeklyRoutine(controller.signal).then(result => {
       if (controller.signal.aborted) return
-      setRoutine(result.routine)
-      setToday(result.today - 1)
-      setSelected(result.today - 1)
+      setWeek(result)
     }).catch(failure => {
       if (controller.signal.aborted) return
       if (isSessionExpired(failure)) onSessionExpired()
       else setError(failure instanceof ApiError ? failure.message : 'Não foi possível carregar a rotina.')
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [attempt, onSessionExpired])
+  }, [attempt, onSessionExpired, sessionVersion])
 
   useEffect(() => {
     if (createFor !== null || draft === null || focusDay.current === null) return
@@ -99,8 +103,7 @@ export default function WeeklyRoutine({
     try {
       const result = await saveWeeklyRoutine({ ...draft, name: draft.name.trim() })
       if (!mounted.current) return
-      setRoutine(result.routine)
-      setToday(result.today - 1)
+      setWeek(result)
       setNotice('Rotina salva.')
       closeEditor()
     } catch (failure) {
@@ -172,6 +175,9 @@ export default function WeeklyRoutine({
 
   const selectedId = routine?.days[selected] ?? null
   const workout = selectedId === null ? null : byId.get(selectedId)
+  const date = week?.dates[selected]
+  const session = week?.sessions[selected]
+  const showSummary = session?.status === 'completed' && summary === session.id
   return <section className="weekly-routine" aria-labelledby="weekly-routine-title">
     <div className="routine-heading">
       <div>
@@ -193,7 +199,7 @@ export default function WeeklyRoutine({
           const label = id === null ? 'Descanso' : byId.get(id)?.name ?? 'Ficha'
           return <button key={day} type="button" className="routine-day" aria-pressed={index === selected}
             aria-current={index === today ? 'date' : undefined} aria-controls="routine-day-training"
-            aria-label={`${day}, ${label}`} onClick={() => setSelected(index)}>
+            aria-label={`${day}, ${label}`} onClick={() => { setSelectedDay(index); setSummary(null) }}>
             <strong>{shortDays[index]}</strong>
             <span className="routine-day-plan">{id === null ? '–' : label}</span>
             {index === today && <span className="routine-today" aria-hidden="true">Hoje</span>}
@@ -203,17 +209,32 @@ export default function WeeklyRoutine({
       <div className="routine-workout" id="routine-day-training" aria-labelledby="routine-day-title">
         <div className="routine-workout-heading">
           <div>
-            <p className="secondary">{weekdays[selected]}{selected === today && ' · Hoje'}</p>
+            <p className="secondary">{weekdays[selected]}{date && <> · <time dateTime={date}>{date.slice(5).split('-').reverse().join('/')}</time></>}{selected === today && ' · Hoje'}</p>
             <h3 id="routine-day-title">{workout?.name ?? (selectedId === null ? 'Descanso' : 'Ficha indisponível')}</h3>
           </div>
-          {workout?.is_active && <button type="button" className="button button--primary"
+          {selectedId !== null && (loading ? <p role="status">Verificando sessão…</p> : !error && (
+            session?.status === 'in_progress' ? <button type="button" className="button button--primary"
+              disabled={disabled} onClick={() => onResume(session.id)}>Continuar treino</button>
+            : session?.status === 'completed' ? <div className="routine-completed">
+              <span role="status">Treino finalizado</span>
+              <button type="button" className="button button--secondary" aria-expanded={showSummary}
+                aria-controls="routine-session-summary" onClick={() => setSummary(showSummary ? null : session.id)}>
+                {showSummary ? 'Fechar resumo' : 'Ver resumo'}
+              </button>
+            </div>
+            : workout?.is_active && <button type="button" className="button button--primary"
             disabled={disabled || startDisabled || !workout.items.length} onClick={() => onStart(workout)}>
             Iniciar treino<span className="sr-only"> de {weekdays[selected]}</span>
-          </button>}
+          </button>))}
         </div>
-        {workout && <>
+        <div id="routine-session-summary" hidden={!showSummary}>
+          {showSummary && <RoutineSessionSummary key={session.id} sessionId={session.id} onSessionExpired={onSessionExpired} />}
+        </div>
+        {!session && workout && <>
           {!workout.is_active && <p className="secondary">Ficha arquivada. Reative em Fichas para iniciar.</p>}
           {!workout.items.length && <p className="secondary">Ficha vazia. Adicione exercícios em Fichas para iniciar.</p>}
+          {workout.is_active && workout.items.length > 0 && selected !== today &&
+            <p className="secondary">Ao iniciar agora, a sessão será registrada na data real do treino.</p>}
           {workout.items.length > 0 && <ol className="routine-exercises">{workout.items.map(item =>
             <li key={item.id}><strong>{item.exercise.name}</strong><span className="secondary"> · {item.sets} × {item.repetitions_min}–{item.repetitions_max}</span></li>,
           )}</ol>}
@@ -221,4 +242,30 @@ export default function WeeklyRoutine({
       </div>
     </>}
   </section>
+}
+
+function RoutineSessionSummary({ sessionId, onSessionExpired }: { sessionId: number; onSessionExpired: () => void }) {
+  const [session, setSession] = useState<WorkoutSession | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    setError('')
+    void getWorkoutSession(sessionId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setSession(result)
+    }).catch(failure => {
+      if (controller.signal.aborted) return
+      if (isSessionExpired(failure)) onSessionExpired()
+      else setError(failure instanceof ApiError ? failure.message : 'Não foi possível carregar o resumo.')
+    })
+    return () => controller.abort()
+  }, [sessionId, attempt, onSessionExpired])
+
+  return <div className="routine-session-summary">
+    {session ? <WorkoutSessionSummary session={session} />
+      : error ? <div role="alert"><p className="notice notice--error">{error}</p>
+        <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
+      </div>
+      : <p role="status">Carregando resumo…</p>}
+  </div>
 }

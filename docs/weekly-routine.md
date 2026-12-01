@@ -4,11 +4,13 @@ Em **Meus treinos → Fichas**, crie uma rotina com nome livre. Cada conta tem u
 
 A rotina se repete semanalmente. O dia atual usa o fuso `America/Sao_Paulo` e fica marcado como **Hoje**. Toque em qualquer dia para consultar a ficha programada e iniciar um treino. Cada treino entra no histórico pela data em que foi executado. Alterar a rotina preserva as sessões, as séries e o progresso já registrado.
 
+O cartão cruza a ficha e a data do dia selecionado com as sessões da conta. Uma sessão em andamento aparece no dia em que começou. Uma sessão concluída aparece pela data de término usada em **Progresso → Sessões**. **Ver resumo** abre as séries salvas. Sessões canceladas ficam fora do cartão. Se houver mais de uma conclusão da mesma ficha na data, o resumo mostra a mais recente. Ao iniciar a ficha de outro dia, o app registra a sessão na data real do treino.
+
 Uma ficha pode ser usada em vários dias. Arquivá-la mantém o vínculo e bloqueia o início até a reativação. Excluir a ficha remove seus vínculos na rotina e esses dias voltam a **Descanso**. As sessões concluídas e seus dados históricos seguem as regras de preservação existentes.
 
 ## API e atualização
 
-`GET /api/workouts/routine/` retorna `{ "routine": null, "today": 1 }` quando a conta ainda não tem rotina. `today` é um número ISO de 1 (segunda) a 7 (domingo). `PUT` recebe o nome e a lista completa de sete IDs de fichas ou `null` para descanso. Por exemplo, com IDs ilustrativos:
+`GET /api/workouts/routine/` retorna `routine: null` quando a conta ainda não tem rotina. `today` é um número ISO de 1 (segunda) a 7 (domingo). `dates` e `sessions` alinham os sete dias da semana atual. Cada sessão correspondente traz `id` e `status`. `PUT` recebe o nome e a lista completa de sete IDs de fichas ou `null` para descanso. Por exemplo, com IDs ilustrativos:
 
 ```json
 {"name": "PPL – Upper/Lower", "days": [12, 13, 14, null, 15, 16, null]}

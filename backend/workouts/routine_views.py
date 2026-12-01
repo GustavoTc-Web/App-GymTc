@@ -1,5 +1,8 @@
+from datetime import datetime, time, timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -8,7 +11,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import WeeklyRoutine, WeeklyRoutineDay, Workout
+from .models import WeeklyRoutine, WeeklyRoutineDay, Workout, WorkoutSession
 
 
 class WeeklyRoutineInput(serializers.Serializer):
@@ -23,6 +26,30 @@ class WeeklyRoutineInput(serializers.Serializer):
         if set(self.initial_data) - set(self.fields):
             raise serializers.ValidationError("Envie somente o nome e os sete dias da rotina.")
         return attrs
+
+
+def routine_for_week(user, routine):
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    dates = [monday + timedelta(days=index) for index in range(7)]
+    sessions = [None] * 7
+    if routine and any(routine["days"]):
+        zone = timezone.get_current_timezone()
+        start = datetime.combine(monday, time.min, tzinfo=zone)
+        end = datetime.combine(monday + timedelta(days=7), time.min, tzinfo=zone)
+        # Sessões concluídas usam a data exibida em Progresso → Sessões. Uma sessão em andamento ainda só tem início.
+        candidates = WorkoutSession.objects.filter(
+            Q(status=WorkoutSession.Status.COMPLETED, ended_at__gte=start, ended_at__lt=end)
+            | Q(status=WorkoutSession.Status.IN_PROGRESS, started_at__gte=start, started_at__lt=end),
+            owner=user, source_workout_id__in=routine["days"],
+        ).order_by(F("ended_at").desc(nulls_first=True), "-id").values_list(
+            "id", "source_workout_id", "status", "started_at", "ended_at",
+        )
+        for session_id, workout_id, status, started_at, ended_at in candidates:
+            day = (timezone.localtime(ended_at or started_at, zone).date() - monday).days
+            if routine["days"][day] == workout_id and sessions[day] is None:
+                sessions[day] = {"id": session_id, "status": status}
+    return {"routine": routine, "today": today.isoweekday(), "dates": dates, "sessions": sessions}
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -40,7 +67,7 @@ class WeeklyRoutineView(APIView):
                 if workout_owner == request.user.pk:
                     days[weekday - 1] = workout_id
             routine = {"name": rows[0][0], "days": days}
-        return Response({"routine": routine, "today": timezone.localdate().isoweekday()})
+        return Response(routine_for_week(request.user, routine))
 
     @transaction.atomic
     def put(self, request):
@@ -62,4 +89,4 @@ class WeeklyRoutineView(APIView):
             for weekday, workout_id in enumerate(data["days"], start=1)
             if workout_id is not None
         ])
-        return Response({"routine": data, "today": timezone.localdate().isoweekday()})
+        return Response(routine_for_week(request.user, data))
