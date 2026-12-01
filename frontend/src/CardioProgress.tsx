@@ -5,7 +5,9 @@ import type { CardioPage, CardioSession, CardioWeek } from './api'
 import './cardio.css'
 
 type Draft = { id: number | null; modality: string; date: string; duration: string; distance: string }
-type Props = { active: boolean; onSessionExpired: () => void }
+type Props = { active: boolean; version: number; onSessionExpired: () => void } & (
+  { mode: 'manage'; onChanged: () => void } | { mode: 'progress' }
+)
 
 function formatDate(date: string, showYear = true) {
   const [year, month, day] = date.split('-')
@@ -37,13 +39,13 @@ function CardioWeeks({ weeks }: { weeks: CardioWeek[] }) {
   </section>
 }
 
-export default function CardioProgress({ active, onSessionExpired }: Props) {
-  const [data, setData] = useState<CardioPage | null>(null)
+export default function CardioProgress({ active, version, onSessionExpired, ...screen }: Props) {
+  const managing = screen.mode === 'manage'
+  const [result, setResult] = useState<{ key: string; data: CardioPage } | null>(null)
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState(1)
   const [attempt, setAttempt] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null)
   const [writeError, setWriteError] = useState('')
   const [notice, setNotice] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -51,21 +53,28 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
   const pending = useRef(false)
   const modalityField = useRef<HTMLSelectElement>(null)
   const register = useRef<HTMLButtonElement>(null)
+  const queryKey = `${version}:${filter}:${page}:${attempt}`
+  const data = result?.data
+  // As duas telas compartilham a revisão. Depois de gravar, um resultado anterior não é exibido.
+  const ready = result?.key === queryKey ? result.data : null
+  const loadError = failure?.key === queryKey ? failure.message : ''
+  const loading = !ready && !loadError
 
   useEffect(() => {
     if (!active) return
     const controller = new AbortController()
-    setLoading(true)
-    setLoadError('')
     void getCardio(filter, page, controller.signal).then(result => {
-      if (!controller.signal.aborted) setData(result)
-    }).catch(failure => {
       if (controller.signal.aborted) return
-      if (isSessionExpired(failure)) onSessionExpired()
-      else setLoadError(failure instanceof ApiError ? failure.message : 'Não foi possível carregar o cardio.')
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      setResult({ key: queryKey, data: result })
+      setFailure(null)
+    }).catch(error => {
+      if (controller.signal.aborted) return
+      if (isSessionExpired(error)) onSessionExpired()
+      else if (error instanceof ApiError && error.status === 404 && page > 1) setPage(1)
+      else setFailure({ key: queryKey, message: error instanceof ApiError ? error.message : 'Não foi possível carregar o cardio.' })
+    })
     return () => controller.abort()
-  }, [active, filter, page, attempt, onSessionExpired])
+  }, [active, filter, page, queryKey, onSessionExpired])
 
   function openForm(session?: CardioSession) {
     if (!data || pending.current) return
@@ -95,7 +104,7 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft || pending.current) return
+    if (screen.mode !== 'manage' || !draft || pending.current) return
     setWriteError('')
     const distance = draft.distance.trim().replace(',', '.')
     if (distance && !/^\d+(?:\.\d{1,3})?$/.test(distance)) {
@@ -112,7 +121,7 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
       closeForm()
       setNotice(draft.id === null ? 'Cardio registrado.' : 'Registro atualizado.')
       setPage(1)
-      setAttempt(value => value + 1)
+      screen.onChanged()
     } catch (failure) {
       showWriteError(failure)
     } finally {
@@ -122,7 +131,7 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
   }
 
   async function remove(session: CardioSession) {
-    if (pending.current || !window.confirm(`Excluir ${session.modality_label.toLowerCase()} de ${formatDate(session.performed_on)}?`)) return
+    if (screen.mode !== 'manage' || pending.current || !window.confirm(`Excluir ${session.modality_label.toLowerCase()} de ${formatDate(session.performed_on)}?`)) return
     pending.current = true
     setWorking(true)
     setWriteError('')
@@ -131,7 +140,7 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
       const result = await deleteCardio(session.id)
       setNotice(result.detail)
       setPage(current => data?.results.length === 1 ? Math.max(1, current - 1) : current)
-      setAttempt(value => value + 1)
+      screen.onChanged()
     } catch (failure) {
       showWriteError(failure)
     } finally {
@@ -140,14 +149,14 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
     }
   }
 
-  const currentWeek = data?.weeks.at(-1)
-  const ready = data && !loading && !loadError
-  return <section className="cardio-progress" aria-labelledby="cardio-title">
-    <div className="cardio-heading">
-      <h3 id="cardio-title">Cardio</h3>
+  const currentWeek = ready?.weeks.at(-1)
+  const titleId = managing ? 'cardio-management-title' : 'cardio-progress-title'
+  return <section className="cardio-progress" aria-labelledby={titleId}>
+    {managing ? <div className="cardio-heading">
+      <h3 id={titleId}>Cardio</h3>
       <button ref={register} type="button" className="button button--primary" disabled={!data || Boolean(draft) || working}
         onClick={() => openForm()}>Registrar cardio</button>
-    </div>
+    </div> : <h3 id={titleId} className="sr-only">Progresso de cardio</h3>}
     {notice && <p className="notice notice--success" role="status">{notice}</p>}
     {draft && data ? <form className="cardio-panel cardio-form" onSubmit={save} aria-busy={working}>
       <h4>{draft.id === null ? 'Novo registro' : 'Editar registro'}</h4>
@@ -184,9 +193,9 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
       </div>
     </form> : writeError && <p className="notice notice--error" role="alert">{writeError}</p>}
 
-    {data && <div className="field cardio-filter">
+    {!managing && data && <div className="field cardio-filter">
       <label htmlFor="cardio-filter">Filtrar por modalidade</label>
-      <select id="cardio-filter" value={filter} disabled={working || Boolean(draft)} onChange={event => { setFilter(event.target.value); setPage(1); setNotice('') }}>
+      <select id="cardio-filter" value={filter} onChange={event => { setFilter(event.target.value); setPage(1) }}>
         <option value="">Todas as modalidades</option>
         {data.modalities.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
@@ -196,8 +205,8 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
       {loadError && <div role="alert"><p className="notice notice--error">{loadError}</p>
         <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
       </div>}
-      {ready && currentWeek && <>
-        <div className="cardio-overview">
+      {ready && !loadError && <>
+        {!managing && currentWeek && <div className="cardio-overview">
           <section className="cardio-panel cardio-week" aria-labelledby="cardio-week-title">
             <h4 id="cardio-week-title">Esta semana</h4>
             <div className="cardio-totals" role="status">
@@ -205,11 +214,11 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
               <p><strong>{currentWeek.sessions}</strong> {currentWeek.sessions === 1 ? 'sessão' : 'sessões'}</p>
             </div>
           </section>
-          <CardioWeeks weeks={data.weeks} />
-        </div>
-        <h4 className="cardio-history-title">Histórico de cardio</h4>
-        {data.results.length === 0 ? <p className="empty-state">{filter ? 'Nenhum registro nesta modalidade.' : 'Nenhum cardio registrado.'}</p> :
-          <ul className="cardio-history">{data.results.map(session => <li key={session.id} className="cardio-panel">
+          <CardioWeeks weeks={ready.weeks} />
+        </div>}
+        <h4 className="cardio-history-title">{managing ? 'Atividades' : 'Histórico de cardio'}</h4>
+        {ready.results.length === 0 ? <p className="empty-state">{filter ? 'Nenhum registro nesta modalidade.' : 'Nenhum cardio registrado.'}</p> :
+          <ul className="cardio-history">{ready.results.map(session => <li key={session.id} className="cardio-panel">
             <div className="cardio-record-heading">
               <h5>{session.modality_label}</h5>
               <time dateTime={session.performed_on}>{formatDate(session.performed_on)}</time>
@@ -219,19 +228,19 @@ export default function CardioProgress({ active, onSessionExpired }: Props) {
               {session.distance_km !== null && <div><dt>Distância</dt><dd>{formatDistance(session.distance_km)} km</dd></div>}
               {session.pace_seconds_per_km !== null && <div><dt>Ritmo médio</dt><dd>{formatPace(session.pace_seconds_per_km)}</dd></div>}
             </dl>
-            <div className="cardio-actions">
+            {managing && <div className="cardio-actions">
               <button type="button" className="button button--secondary" disabled={working || Boolean(draft)} onClick={() => openForm(session)}>
                 Editar<span className="sr-only"> {session.modality_label} de {formatDate(session.performed_on)}</span>
               </button>
               <button type="button" className="button button--secondary cardio-delete" disabled={working || Boolean(draft)} onClick={() => void remove(session)}>
                 Excluir<span className="sr-only"> {session.modality_label} de {formatDate(session.performed_on)}</span>
               </button>
-            </div>
+            </div>}
           </li>)}</ul>}
-        {(data.previous || data.next) && <div className="progress-pages" aria-label="Paginação de cardio">
-          <button type="button" className="button button--secondary" disabled={!data.previous || working} onClick={() => setPage(value => value - 1)}>Anterior</button>
-          <span>Página {page} · {data.count} registros</span>
-          <button type="button" className="button button--secondary" disabled={!data.next || working} onClick={() => setPage(value => value + 1)}>Próxima</button>
+        {(ready.previous || ready.next) && <div className="progress-pages" aria-label="Paginação de cardio">
+          <button type="button" className="button button--secondary" disabled={!ready.previous || working} onClick={() => setPage(value => value - 1)}>Anterior</button>
+          <span>Página {page} · {ready.count} registros</span>
+          <button type="button" className="button button--secondary" disabled={!ready.next || working} onClick={() => setPage(value => value + 1)}>Próxima</button>
         </div>}
       </>}
     </div>

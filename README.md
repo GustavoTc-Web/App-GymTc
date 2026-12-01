@@ -16,7 +16,7 @@ O cabeçalho oferece Meu perfil, Segurança e Sair. Edite o nome existente, envi
 
 ## Fichas e progresso
 
-Em **Meus treinos → Progresso**, **Musculação** abre o histórico e a evolução de carga. Em **Cardio**, registre atividades por data, consulte o total da semana e compare os minutos das últimas oito semanas. [Guia de cardio e atualização](docs/cardio-progress.md)
+Em **Meus treinos → Cardio**, registre e gerencie atividades por data. Em **Progresso**, **Musculação** abre o histórico e a evolução de carga. **Cardio** mostra o total da semana e a evolução dos minutos nas últimas oito semanas. [Guia de cardio e atualização](docs/cardio-progress.md)
 
 Em **Meus treinos → Fichas**, **Rotina semanal** permite montar uma semana de segunda a domingo com fichas existentes, novas fichas ou dias de descanso. Ao abrir a rotina, o dia atual fica destacado. Você pode selecionar qualquer dia para iniciar sua ficha. Veja as regras, a migração e o roteiro no [guia da rotina semanal](docs/weekly-routine.md).
 

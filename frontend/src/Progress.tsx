@@ -31,7 +31,7 @@ function ExerciseSessionCards({ records }: { records: ExerciseProgress[] }) {
   </ul>
 }
 
-export default function Progress({ active = true, ...props }: Props & { active?: boolean }) {
+export default function Progress({ active = true, cardioVersion, ...props }: Props & { active?: boolean; cardioVersion: number }) {
   const [view, setView] = useState<'exercise' | 'workout' | 'sessions'>('exercise')
   const [area, setArea] = useState<'strength' | 'cardio'>('strength')
   const [cardioOpened, setCardioOpened] = useState(false)
@@ -55,7 +55,7 @@ export default function Progress({ active = true, ...props }: Props & { active?:
       {view === 'workout' && <WorkoutProgress {...props} active={active && area === 'strength'} />}
     </div>
     {cardioOpened && <div hidden={area !== 'cardio'}>
-      <CardioProgress active={active && area === 'cardio'} onSessionExpired={props.onSessionExpired} />
+      <CardioProgress mode="progress" active={active && area === 'cardio'} version={cardioVersion} onSessionExpired={props.onSessionExpired} />
     </div>}
   </section>
 }

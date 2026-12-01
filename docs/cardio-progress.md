@@ -1,10 +1,10 @@
 # Registro e progresso de cardio
 
-Em **Meus treinos → Progresso → Cardio**, selecione **Registrar cardio**. Escolha a modalidade e a duração em minutos inteiros. A data começa em hoje no fuso `America/Sao_Paulo` e pode ser ajustada para um dia anterior. A distância em km é opcional e aceita até três casas decimais. Caminhada e corrida com distância exibem o ritmo médio, calculado como segundos de duração divididos pelos quilômetros e arredondados ao segundo.
+Em **Meus treinos → Cardio**, selecione **Registrar cardio**. Escolha a modalidade e a duração em minutos inteiros. A data começa em hoje no fuso `America/Sao_Paulo` e pode ser ajustada para um dia anterior. A distância em km é opcional e aceita até três casas decimais. Caminhada e corrida com distância exibem o ritmo médio, calculado como segundos de duração divididos pelos quilômetros e arredondados ao segundo.
 
 Cada atividade salva conta como uma sessão. É possível registrar mais de uma por dia, inclusive em dias sem ficha, e os registros pertencem apenas à conta que os criou. Use **Editar** ou **Excluir** no histórico para corrigir um lançamento.
 
-O resumo considera a semana atual de segunda a domingo. O gráfico mostra oito semanas, incluindo a atual e as semanas sem registro. O filtro por modalidade vale para o resumo, o gráfico e o histórico. O histórico é paginado e ordenado da data mais recente para a mais antiga. Registros do mesmo dia aparecem em ordem inversa de criação.
+Em **Meus treinos → Progresso → Cardio**, consulte o resumo da semana atual, de segunda a domingo. O gráfico mostra oito semanas, incluindo a atual e as semanas sem registro. O filtro por modalidade vale para o resumo, o gráfico e o histórico. O histórico é paginado e ordenado da data mais recente para a mais antiga. Registros do mesmo dia aparecem em ordem inversa de criação. Ao salvar, editar ou excluir na aba principal **Cardio**, a consulta é atualizada ao voltar para **Progresso**.
 
 ## API e migração
 
@@ -28,9 +28,9 @@ docker compose up -d
 ## Roteiro de revisão
 
 1. Abra **Progresso**. Confira que **Musculação** abre por padrão e que o histórico e os filtros existentes funcionam.
-2. Em **Cardio**, registre corrida de 30 min e 5 km. O histórico mostra **6:00 min/km**.
-3. Na mesma data, registre mais 15 min de escada e deixe a distância vazia. Recarregue, volte a Cardio e confira **45 min** e **2 sessões** na semana, usando uma conta de teste sem outros registros nesta semana.
-4. Filtre por corrida e confira **30 min** e **1 sessão**. Edite ou exclua um registro de teste e veja o total atualizado.
+2. Na aba principal **Cardio**, registre corrida de 30 min e 5 km. Em **Progresso → Cardio**, confira **30 min**, **1 sessão** e o ritmo de **6:00 min/km**, usando uma conta de teste sem outros registros nesta semana.
+3. Volte à aba principal **Cardio**, edite a corrida para 35 min e abra **Progresso → Cardio**. Confira **35 min** e **1 sessão** sem recarregar.
+4. Registre mais 15 min de escada sem distância. Em Progresso, confira **50 min** e **2 sessões**. Filtre por corrida e confira **35 min**. Exclua um registro na aba principal **Cardio** e veja o total atualizado em Progresso.
 5. Entre com outra conta de teste. Confira que ela pode registrar cardio sem nenhuma ficha e que o histórico da primeira conta está privado.
 
-[Captura do fluxo em 393 px com dados de teste](images/cardio-393.png)
+[Captura da entrega original do cardio em 393 px](images/cardio-393.png)

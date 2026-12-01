@@ -294,7 +294,7 @@ fieldset:disabled .button { background: var(--color-disabled); color: var(--colo
 .progress-pages { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 24px; }
 .section-tabs.training-tabs {
   border-bottom: 1px solid #34475f;
-  gap: 16px;
+  gap: clamp(4px, 3vw, 16px);
   margin-bottom: 20px;
 }
 .training-tabs .button {
@@ -303,6 +303,7 @@ fieldset:disabled .button { background: var(--color-disabled); color: var(--colo
   border-bottom: 3px solid transparent;
   border-radius: 6px 6px 0 0;
   color: var(--color-text-secondary);
+  padding-inline: clamp(8px, 4vw, 20px);
 }
 .training-tabs .button[aria-pressed="true"] { color: var(--color-text); border-bottom-color: var(--color-accent); }
 .training-tabs .button[aria-pressed="false"]:hover { border-bottom-color: transparent; }
