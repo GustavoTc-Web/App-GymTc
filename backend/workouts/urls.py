@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .cardio_views import CardioDetailView, CardioListView
+
 from .views import WorkoutDetailView, WorkoutListView
 from .session_views import CurrentSessionView, LastPerformanceView, SessionDetailView, SessionListView
 from .progress_views import ExerciseProgressView, ProgressOriginsView
@@ -8,6 +10,8 @@ from .routine_views import WeeklyRoutineView
 
 app_name = "workouts"
 urlpatterns = [
+    path("cardio/", CardioListView.as_view(), name="cardio"),
+    path("cardio/<int:pk>/", CardioDetailView.as_view(), name="cardio-detail"),
     path("routine/", WeeklyRoutineView.as_view(), name="routine"),
     path("progress/workouts/", ProgressWorkoutsView.as_view(), name="progress-workouts"),
     path("progress/workouts/<int:pk>/", WorkoutProgressView.as_view(), name="workout-progress"),
