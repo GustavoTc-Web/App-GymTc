@@ -7,6 +7,7 @@ import Groups, { Invitation } from './Groups'
 import { ApiError, getMe, isSessionExpired, postAuth } from './api'
 import type { User } from './api'
 import { inviteHref, readInviteHash } from './inviteLink'
+import brandIcon from './assets/iron-book-icon.png'
 
 type Page = 'login' | 'cadastro' | 'meus-treinos' | 'exercicios' | 'grupos' | 'convite' | 'perfil' | 'seguranca' | 'esqueci-senha' | 'redefinir-senha'
 type Notice = { kind: 'success' | 'warning'; text: string }
@@ -162,8 +163,15 @@ export default function App() {
   return (
     <div className={`app ${user ? 'app--signed-in' : ''}`}>
       <header className="site-header">
-        <a className="brand" href={user ? '#/meus-treinos' : '#/login'} aria-label="Iron Book, início">
-          <span className="brand-mark" aria-hidden="true">IB</span><span>Iron <span className="brand-accent">Book</span></span>
+        <a className="brand" href={user ? '#/meus-treinos' : '#/login'} aria-label="Iron Book">
+          <img className="brand-mark" src={brandIcon} alt="" width={40} height={40} />
+          <span className="brand-name" aria-hidden="true">
+            <svg className="brand-dumbbell" viewBox="0 0 10 18" fill="currentColor" aria-hidden="true" focusable="false">
+              <rect x="4" y="2" width="2" height="14" rx="1" />
+              <rect width="10" height="3.5" rx="1" />
+              <rect y="14.5" width="10" height="3.5" rx="1" />
+            </svg>ron <span className="brand-accent">Book</span>
+          </span>
         </a>
         {user && <AccountMenu user={user} busy={loggingOut} onLogout={() => void signOut()} />}
       </header>
