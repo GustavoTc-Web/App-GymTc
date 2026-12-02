@@ -67,6 +67,10 @@
 .routine-workout h3 { margin: 0; font-size: 1.18rem; }
 .routine-workout > p { margin: 8px 0 0; }
 .routine-workout .button { flex: 0 0 auto; padding-inline: 12px; }
+.routine-completed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.routine-completed > span { color: var(--color-success); font-size: .875rem; font-weight: 650; }
+.routine-session-summary { margin-top: 12px; }
+.routine-session-summary > .progress-card { padding: 12px; }
 .routine-exercises {
   display: grid;
   gap: 5px;

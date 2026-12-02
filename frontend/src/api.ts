@@ -184,10 +184,39 @@ export function getWorkouts(status: 'active' | 'archived' | 'all', signal: Abort
 }
 
 export type WeeklyRoutine = { name: string; days: (number | null)[] }
-type WeeklyRoutineResponse = { routine: WeeklyRoutine | null; today: number }
+type RoutineSession = { id: number; status: 'in_progress' | 'completed' }
+export type WeeklyRoutineResponse = {
+  routine: WeeklyRoutine | null
+  today: number
+  dates: string[]
+  sessions: (RoutineSession | null)[]
+}
 
 export function getWeeklyRoutine(signal: AbortSignal) {
   return request<WeeklyRoutineResponse>('workouts/routine/', { signal })
+}
+
+export type CardioInput = { modality: string; performed_on: string; duration_minutes: number; distance_km: string | null }
+export type CardioSession = CardioInput & { id: number; modality_label: string; pace_seconds_per_km: number | null }
+export type CardioWeek = { starts_on: string; minutes: number; sessions: number }
+export type CardioPage = PageResult<CardioSession> & {
+  today: string
+  weeks: CardioWeek[]
+  modalities: { value: string; label: string }[]
+}
+
+export function getCardio(modality: string, page: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ page: String(page) })
+  if (modality) query.set('modality', modality)
+  return request<CardioPage>(`workouts/cardio/?${query}`, { signal })
+}
+
+export function saveCardio(id: number | null, data: CardioInput) {
+  return write<CardioSession>(id === null ? 'POST' : 'PUT', id === null ? 'workouts/cardio/' : `workouts/cardio/${id}/`, data)
+}
+
+export function deleteCardio(id: number) {
+  return write<{ detail: string }>('DELETE', `workouts/cardio/${id}/`, {})
 }
 
 export function saveWeeklyRoutine(data: WeeklyRoutine) {
@@ -270,8 +299,8 @@ export function getProgressWorkouts(signal: AbortSignal) {
 export function getWorkoutProgress(id: number, weeks: '4' | '12', signal: AbortSignal) {
   return request<WorkoutProgress>(`workouts/progress/workouts/${id}/?weeks=${weeks}`, { signal })
 }
-export function getWorkoutSession(id: number) {
-  return request<WorkoutSession>(`workouts/sessions/${id}/`)
+export function getWorkoutSession(id: number, signal?: AbortSignal) {
+  return request<WorkoutSession>(`workouts/sessions/${id}/`, { signal })
 }
 
 export type LastPerformance = {

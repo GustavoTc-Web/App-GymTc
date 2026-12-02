@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
@@ -89,6 +91,32 @@ class WeeklyRoutineDay(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["routine", "weekday"], name="weekly_routine_unique_day"),
             models.CheckConstraint(condition=models.Q(weekday__range=(1, 7)), name="weekly_routine_valid_day"),
+        ]
+
+
+class CardioSession(models.Model):
+    class Modality(models.TextChoices):
+        WALKING = "walking", "Caminhada"
+        RUNNING = "running", "Corrida"
+        CYCLING = "cycling", "Bicicleta"
+        STAIRS = "stairs", "Escada"
+        ELLIPTICAL = "elliptical", "Elíptico"
+        OTHER = "other", "Outra"
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cardio_sessions")
+    modality = models.CharField(max_length=12, choices=Modality.choices)
+    performed_on = models.DateField()
+    duration_minutes = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    distance_km = models.DecimalField(
+        max_digits=8, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(Decimal("0.001"))],
+    )
+
+    class Meta:
+        ordering = ["-performed_on", "-id"]
+        indexes = [models.Index(fields=["owner", "-performed_on", "-id"], name="cardio_owner_date_id")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(duration_minutes__gt=0), name="cardio_positive_duration"),
+            models.CheckConstraint(condition=models.Q(distance_km__isnull=True) | models.Q(distance_km__gt=0), name="cardio_positive_distance"),
         ]
 
 

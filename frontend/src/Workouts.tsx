@@ -5,9 +5,9 @@ import { ApiError, deleteWorkout, getWorkout, getWorkouts, isSessionExpired, set
 import type { Workout } from './api'
 
 type Action = 'open' | 'edit' | 'status' | 'start' | 'delete'
-type Props = { disabled: boolean; onSessionExpired: () => void; onStart: (workout: Workout) => Promise<void>; startDisabled: boolean; onResume: () => void }
+type Props = { disabled: boolean; onSessionExpired: () => void; onStart: (workout: Workout) => Promise<void>; startDisabled: boolean; onResume: (id?: number) => void; sessionVersion: string }
 
-export default function Workouts({ disabled, onSessionExpired, onStart, startDisabled, onResume }: Props) {
+export default function Workouts({ disabled, onSessionExpired, onStart, startDisabled, onResume, sessionVersion }: Props) {
   const [status, setStatus] = useState<'active' | 'archived'>('active')
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [routineEditing, setRoutineEditing] = useState(false)
@@ -77,7 +77,7 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
   const feedback = <>
     {success && <p className="notice notice--success" role="status">{success}</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p>
-      {deleteBlocked ? <button type="button" className="button button--primary" disabled={busy} onClick={onResume}>Continuar treino</button>
+      {deleteBlocked ? <button type="button" className="button button--primary" disabled={busy} onClick={() => onResume()}>Continuar treino</button>
         : <button type="button" className="button button--secondary" disabled={busy} onClick={() => { const failed = lastAction.current; if (failed) void action(failed.workout, failed.kind); else setAttempt(value => value + 1) }}>Tentar novamente</button>}
     </div>}
   </>
@@ -110,6 +110,7 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
     {feedback}
     <WeeklyRoutine workouts={workouts} workoutsLoading={loading} disabled={busy}
       startDisabled={startDisabled || loading} onStart={workout => void action(workout, 'start')}
+      sessionVersion={sessionVersion} onResume={onResume}
       onSessionExpired={onSessionExpired} onEditingChange={setRoutineEditing}
       onWorkoutCreated={workout => setWorkouts(current => [...current, workout].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')))} />
     <section className="workout-manager" aria-labelledby="plans-title" hidden={routineEditing}>

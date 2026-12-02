@@ -4,25 +4,11 @@ import type { ExerciseProgress, PageResult, ProgressOrigin, SessionSummary, Work
 import { duration, sessionDate } from './SessionRunner'
 import ShareCompletion from './ShareCompletion'
 import WorkoutProgress from './WorkoutProgress'
+import CardioProgress from './CardioProgress'
+import WorkoutSessionSummary, { HistorySeries } from './WorkoutSessionSummary'
 
 type Props = { version: number; onSessionExpired: () => void }
 function errorText(error: unknown) { return error instanceof ApiError ? error.message : 'Não foi possível carregar o progresso. Verifique a conexão e tente novamente.' }
-function HistorySeries({ sets, equipment }: {
-  sets: { position: number; load_kg: string | null; repetitions: number | null; completed?: boolean }[]
-  equipment: string
-}) {
-  const unit = equipment === 'dumbbell' ? 'kg por halter' : 'kg'
-  return <ul className="progress-series">
-    {sets.map(set => <li key={set.position}>
-      <span>Série {set.position}{set.completed === false && <small>Não realizada</small>}</span>
-      <strong>{set.load_kg === null ? '—' : Number(set.load_kg).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}
-        {set.load_kg !== null && <small>{unit}</small>}
-      </strong>
-      <strong>{set.repetitions ?? '—'}{set.repetitions !== null && <small>repetições</small>}</strong>
-    </li>)}
-  </ul>
-}
-
 function ExerciseSessionCards({ records }: { records: ExerciseProgress[] }) {
   const sessions = new Map<number, ExerciseProgress[]>()
   for (const record of records) {
@@ -45,21 +31,32 @@ function ExerciseSessionCards({ records }: { records: ExerciseProgress[] }) {
   </ul>
 }
 
-export default function Progress({ active = true, ...props }: Props & { active?: boolean }) {
+export default function Progress({ active = true, cardioVersion, ...props }: Props & { active?: boolean; cardioVersion: number }) {
   const [view, setView] = useState<'exercise' | 'workout' | 'sessions'>('exercise')
+  const [area, setArea] = useState<'strength' | 'cardio'>('strength')
+  const [cardioOpened, setCardioOpened] = useState(false)
   return <section className="progress-page" aria-labelledby="progress-title">
     <header className="progress-page-heading">
       <h2 id="progress-title">Progresso</h2>
       <p>Histórico e evolução dos seus treinos</p>
     </header>
-    <nav className="section-tabs progress-filters" aria-label="Consultar progresso">
-      <button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button>
-      <button type="button" className="button button--secondary" aria-pressed={view === 'workout'} onClick={() => setView('workout')}>Por ficha</button>
-      <button type="button" className="button button--secondary" aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessões</button>
+    <nav className="section-tabs progress-areas" aria-label="Tipo de progresso">
+      <button type="button" className="button button--secondary" aria-pressed={area === 'strength'} onClick={() => setArea('strength')}>Musculação</button>
+      <button type="button" className="button button--secondary" aria-pressed={area === 'cardio'} onClick={() => { setArea('cardio'); setCardioOpened(true) }}>Cardio</button>
     </nav>
-    <div hidden={view !== 'exercise'}><ExerciseHistory {...props} /></div>
-    <div hidden={view !== 'sessions'}><SessionHistory {...props} /></div>
-    {view === 'workout' && <WorkoutProgress {...props} active={active} />}
+    <div hidden={area !== 'strength'}>
+      <nav className="section-tabs progress-filters" aria-label="Consultar progresso de musculação">
+        <button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button>
+        <button type="button" className="button button--secondary" aria-pressed={view === 'workout'} onClick={() => setView('workout')}>Por ficha</button>
+        <button type="button" className="button button--secondary" aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessões</button>
+      </nav>
+      <div hidden={view !== 'exercise'}><ExerciseHistory {...props} /></div>
+      <div hidden={view !== 'sessions'}><SessionHistory {...props} /></div>
+      {view === 'workout' && <WorkoutProgress {...props} active={active && area === 'strength'} />}
+    </div>
+    {cardioOpened && <div hidden={area !== 'cardio'}>
+      <CardioProgress mode="progress" active={active && area === 'cardio'} version={cardioVersion} onSessionExpired={props.onSessionExpired} />
+    </div>}
   </section>
 }
 
@@ -159,18 +156,7 @@ function SessionHistory({ version, onSessionExpired }: Props) {
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div>}
     {detail ? <div className="session-history-detail">
       <button type="button" className="button button--secondary" onClick={() => setDetail(null)}>Voltar às sessões</button>
-      <article className="progress-card">
-        <header className="progress-card-heading">
-          <h4>{detail.workout_name}</h4>
-          <time dateTime={detail.ended_at || detail.started_at}>{sessionDate(detail.ended_at || detail.started_at)}</time>
-        </header>
-        <p className="secondary">{duration(detail.duration_seconds)}</p>
-        {detail.exercises.map(exercise => <section className="progress-card-exercise" key={exercise.id}>
-          <h4>{exercise.position}. {exercise.exercise_name}</h4>
-          <p>{exercise.equipment_label}{exercise.source_exercise === null ? ' · Origem removida' : ''}</p>
-          <HistorySeries sets={exercise.sets} equipment={exercise.equipment} />
-        </section>)}
-      </article>
+      <WorkoutSessionSummary session={detail} />
       <ShareCompletion sessionId={detail.id} onSessionExpired={onSessionExpired} />
     </div> : loading ? <p role="status">Carregando sessões…</p> : result && (
       result.results.length === 0 ? <p className="empty-state">Você ainda não concluiu nenhum treino.</p>

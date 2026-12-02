@@ -13,6 +13,9 @@ const calls = []
 const original = globalThis.fetch
 globalThis.fetch = async (url, options) => {
   calls.push({ url, options })
+  if (url === '/api/workouts/cardio/12/' && options.method === 'DELETE') {
+    return new Response(JSON.stringify({ detail: 'Registro excluído.' }))
+  }
   return new Response(JSON.stringify(url.endsWith('csrf/') ? { csrfToken: 'csrf-teste' } : { count: 0, next: null, previous: null, results: [] }))
 }
 try {
@@ -21,6 +24,11 @@ try {
   await api.getProgressOrigins(new AbortController().signal)
   await api.getProgressWorkouts(new AbortController().signal)
   await api.getWorkoutProgress(7, '4', new AbortController().signal)
+  await api.getCardio('running', 2, new AbortController().signal)
+  const cardio = { modality: 'running', performed_on: '2026-11-30', duration_minutes: 30, distance_km: '5' }
+  await api.saveCardio(null, cardio)
+  await api.saveCardio(12, cardio)
+  assert.equal((await api.deleteCardio(12)).detail, 'Registro excluído.')
   await api.getWeeklyRoutine(new AbortController().signal)
   const routine = { name: 'PPL – Upper/Lower', days: [7, 8, 9, null, 10, 11, null] }
   await api.saveWeeklyRoutine(routine)
@@ -33,7 +41,14 @@ try {
   const saveRoutine = calls.find(item => item.url === '/api/workouts/routine/' && item.options.method === 'PUT')
   assert.equal(saveRoutine.options.headers['X-CSRFToken'], 'csrf-teste')
   assert.deepEqual(JSON.parse(saveRoutine.options.body), routine)
-  const deletion = calls.find(item => item.options.method === 'DELETE')
+  assert(calls.some(item => item.url === '/api/workouts/cardio/?page=2&modality=running'))
+  for (const method of ['POST', 'PUT', 'DELETE']) {
+    const url = `/api/workouts/cardio/${method === 'POST' ? '' : '12/'}`
+    const call = calls.find(item => item.url === url && item.options.method === method)
+    assert.equal(call.options.headers['X-CSRFToken'], 'csrf-teste')
+    assert.deepEqual(JSON.parse(call.options.body), method === 'DELETE' ? {} : cardio)
+  }
+  const deletion = calls.find(item => item.url === '/api/workouts/7/' && item.options.method === 'DELETE')
   assert.equal(deletion.url, '/api/workouts/7/')
   assert.equal(deletion.options.headers['X-CSRFToken'], 'csrf-teste')
   assert.deepEqual(JSON.parse(deletion.options.body), {})
@@ -61,13 +76,21 @@ async function compile(name) {
 }
 const { default: Training } = await import(await compile('Training'))
 const { default: Progress } = await import(await compile('Progress'))
+const { default: CardioProgress } = await import(await compile('CardioProgress'))
 const html = renderToStaticMarkup(createElement(Training, { disabled: false, onSessionExpired() {} }))
 assert(html.includes('Fichas') && html.includes('Progresso') && html.includes('Criar treino'))
+assert.match(html, />Fichas<\/button><button[^>]+>Cardio<\/button><button[^>]+>Progresso<\/button>/)
 assert(html.includes('Rotina semanal'))
 assert(!html.includes('Sessões concluídas') && !html.includes('Editar nome') && !html.includes('Histórico de treinos'))
-const progress = renderToStaticMarkup(createElement(Progress, { version: 0, onSessionExpired() {} }))
+const progress = renderToStaticMarkup(createElement(Progress, { version: 0, cardioVersion: 0, onSessionExpired() {} }))
+assert(progress.includes('aria-pressed="true">Musculação</button>') && progress.includes('aria-pressed="false">Cardio</button>'))
 assert(progress.includes('Por exercício') && progress.includes('Sessões') && progress.includes('Por ficha'))
 assert(progress.includes('<label for="progress-origin">Exercício</label>') && progress.includes('hidden=""'))
+const cardioProps = { active: true, version: 0, onSessionExpired() {} }
+const manage = renderToStaticMarkup(createElement(CardioProgress, { ...cardioProps, mode: 'manage', onChanged() {} }))
+const readOnly = renderToStaticMarkup(createElement(CardioProgress, { ...cardioProps, mode: 'progress' }))
+assert(manage.includes('Registrar cardio'))
+assert(readOnly.includes('Progresso de cardio') && !readOnly.includes('Registrar cardio'))
 const editor = await readFile(resolve(root, 'src/WorkoutEditor.tsx'), 'utf8')
 assert(editor.includes('beforeunload') && editor.includes('Descartar as alterações'))
 const training = await readFile(resolve(root, 'src/Training.tsx'), 'utf8')
