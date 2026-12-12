@@ -23,6 +23,9 @@ ROOT_URLCONF = "config.beta_urls"
 WHITENOISE_ROOT = BASE_DIR / "web"  # noqa: F405
 
 on_render = os.environ.get("RENDER") == "true"  # noqa: F405
+if on_render:
+    MIDDLEWARE.append("config.render_proxy.render_client_address")
+
 storage_endpoint = os.environ.get("SUPABASE_S3_ENDPOINT")  # noqa: F405
 if on_render or storage_endpoint:
     from botocore.config import Config

@@ -8,9 +8,9 @@ import { ApiError, getCurrentSession, isSessionExpired, startWorkoutSession } fr
 import type { Workout, WorkoutSession } from './api'
 import { newRequestKey } from './newRequestKey'
 
-type Props = { disabled: boolean; onSessionExpired: () => void }
+type Props = { accountId: number; disabled: boolean; onSessionExpired: () => void }
 
-export default function Training({ disabled, onSessionExpired }: Props) {
+export default function Training({ accountId, disabled, onSessionExpired }: Props) {
   const [current, setCurrent] = useState<WorkoutSession | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -79,7 +79,7 @@ export default function Training({ disabled, onSessionExpired }: Props) {
       {notice && <p className="notice notice--success" role="status">{notice}</p>}
       {completedId !== null && <ShareCompletion key={completedId} sessionId={completedId} onSessionExpired={onSessionExpired} />}
       {current && !running && <section className="current-workout" aria-label="Treino em andamento"><div><h2>Treino em andamento</h2><p>{current.workout_name} · {sessionDate(current.started_at)}</p></div><button type="button" className="button button--primary" disabled={disabled} onClick={() => resume()}>Continuar treino</button></section>}
-      {current && <div hidden={!running}><SessionRunner key={current.id} session={current} disabled={disabled} onBack={() => setRunning(false)} onSessionExpired={onSessionExpired} onEnded={result => {
+      {current && <div hidden={!running}><SessionRunner key={current.id} accountId={accountId} session={current} disabled={disabled} onBack={() => setRunning(false)} onSessionExpired={onSessionExpired} onEnded={result => {
         setCurrent(null); setRunning(false)
         setCompletedId(result.status === 'completed' ? result.id : null)
         setNotice(result.status === 'completed' ? 'Treino concluído e salvo. Você pode consultá-lo em Progresso.' : 'Treino cancelado.')

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import AuthForm from './AuthForm'
 import { AccountMenu, PasswordRecovery, Profile, Security } from './Account'
 import ExerciseCatalog from './ExerciseCatalog'
@@ -173,7 +173,7 @@ export default function App() {
             </svg>ron <span className="brand-accent">Book</span>
           </span>
         </a>
-        {user && <AccountMenu user={user} busy={loggingOut} onLogout={() => void signOut()} />}
+        {user && <AccountMenu key={user.id} user={user} busy={loggingOut} onLogout={() => void signOut()} />}
       </header>
 
       {user && sessionStatus === 'ready' && <nav className="area-nav" aria-label="Área autenticada">
@@ -194,7 +194,7 @@ export default function App() {
           {(page === 'esqueci-senha' || page === 'redefinir-senha') && <PasswordRecovery uid={page === 'redefinir-senha' ? recovery[0] : undefined} token={page === 'redefinir-senha' ? recovery[1] : undefined} loginHref={inviteToken ? inviteHref(inviteToken, 'login') : undefined} onReset={text => {
             sessionVersion.current += 1; setUser(null); setNotice({ kind: 'success', text }); navigate('login')
           }} />}
-          {user ? <>
+          {user ? <Fragment key={user.id}>
             {sessionWarning && <p className="notice notice--warning" role="status">{sessionWarning}</p>}
             {logoutError && <p className="notice notice--error" role="alert">{logoutError}</p>}
             {page === 'exercicios' && <ExerciseCatalog onSessionExpired={expireSession} />}
@@ -211,9 +211,9 @@ export default function App() {
             <section className="workouts" aria-labelledby="workouts-title" hidden={page !== 'meus-treinos'}>
             <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
             <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
-            <Training disabled={loggingOut} onSessionExpired={expireSession} />
+            <Training accountId={user.id} disabled={loggingOut} onSessionExpired={expireSession} />
           </section>
-          </> : page !== 'esqueci-senha' && page !== 'redefinir-senha' && <>
+          </Fragment> : page !== 'esqueci-senha' && page !== 'redefinir-senha' && <>
           {inviteToken && <p className="notice notice--warning">Entre ou crie uma conta para consultar o convite. Você só entrará no grupo após confirmar.</p>}
           <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} inviteToken={inviteToken} onLogin={onLogin}
             onRegistered={email => {

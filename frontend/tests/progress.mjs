@@ -26,8 +26,9 @@ try {
   await api.getWorkoutProgress(7, '4', new AbortController().signal)
   await api.getCardio('running', 2, new AbortController().signal)
   const cardio = { modality: 'running', performed_on: '2026-11-30', duration_minutes: 30, distance_km: '5' }
-  await api.saveCardio(null, cardio)
-  await api.saveCardio(12, cardio)
+  await api.saveCardio(null, cardio, 'chave-de-criacao')
+  await api.saveCardio(12, cardio, 'chave-nao-usada-na-edicao')
+  await api.saveWorkout(null, { name: 'Push', items: [] }, 'chave-da-ficha')
   assert.equal((await api.deleteCardio(12)).detail, 'Registro excluído.')
   await api.getWeeklyRoutine(new AbortController().signal)
   const routine = { name: 'PPL – Upper/Lower', days: [7, 8, 9, null, 10, 11, null] }
@@ -46,8 +47,11 @@ try {
     const url = `/api/workouts/cardio/${method === 'POST' ? '' : '12/'}`
     const call = calls.find(item => item.url === url && item.options.method === method)
     assert.equal(call.options.headers['X-CSRFToken'], 'csrf-teste')
+    assert.equal(call.options.headers['Idempotency-Key'], method === 'POST' ? 'chave-de-criacao' : undefined)
     assert.deepEqual(JSON.parse(call.options.body), method === 'DELETE' ? {} : cardio)
   }
+  const creation = calls.find(item => item.url === '/api/workouts/' && item.options.method === 'POST')
+  assert.equal(creation.options.headers['Idempotency-Key'], 'chave-da-ficha')
   const deletion = calls.find(item => item.url === '/api/workouts/7/' && item.options.method === 'DELETE')
   assert.equal(deletion.url, '/api/workouts/7/')
   assert.equal(deletion.options.headers['X-CSRFToken'], 'csrf-teste')
@@ -65,7 +69,7 @@ async function compile(name) {
   let { code } = await transformWithOxc(markupSource, `${name}.tsx`, { jsx: { runtime: 'automatic' } })
   for (const match of [...code.matchAll(/from ["']([^"']+)["']/g)]) {
     const dependency = match[1]
-    const url = ['./api', './newRequestKey', './inviteLink'].includes(dependency)
+    const url = ['./api', './newRequestKey', './inviteLink', './sessionDraft'].includes(dependency)
       ? pathToFileURL(resolve(root, `src/${dependency.slice(2)}.ts`)).href
       : dependency.startsWith('./') ? await compile(dependency.slice(2)) : pathToFileURL(require.resolve(dependency)).href
     code = code.replace(match[0], `from ${JSON.stringify(url)}`)
@@ -77,7 +81,7 @@ async function compile(name) {
 const { default: Training } = await import(await compile('Training'))
 const { default: Progress } = await import(await compile('Progress'))
 const { default: CardioProgress } = await import(await compile('CardioProgress'))
-const html = renderToStaticMarkup(createElement(Training, { disabled: false, onSessionExpired() {} }))
+const html = renderToStaticMarkup(createElement(Training, { accountId: 1, disabled: false, onSessionExpired() {} }))
 assert(html.includes('Fichas') && html.includes('Progresso') && html.includes('Criar treino'))
 assert.match(html, />Fichas<\/button><button[^>]+>Cardio<\/button><button[^>]+>Progresso<\/button>/)
 assert(html.includes('Rotina semanal'))
