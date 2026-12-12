@@ -17,7 +17,7 @@ A documentação oficial consultada em 11/11/2026 distingue criação de ambient
 | Componente | Versão esperada | Fonte no repositório |
 | --- | --- | --- |
 | Python | 3.13.18 | `backend/Dockerfile` |
-| Django / DRF / Psycopg | 5.2.19 / 3.18.3 / 3.3.8 | `backend/requirements.in` e lock com hashes em `requirements.txt` |
+| Django / DRF / Psycopg | 5.2.20 / 3.18.3 / 3.3.8 | `backend/requirements.in` e lock com hashes em `requirements.txt` |
 | Node / npm | 22.23.4 / 10.x | `frontend/Dockerfile` e engines de `package.json` |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.3.7 | `frontend/package.json` e `package-lock.json` |
 | PostgreSQL | 17.11 | `compose.yaml` |

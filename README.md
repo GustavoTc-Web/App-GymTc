@@ -43,7 +43,7 @@ Instale o Docker Desktop com contêineres Linux e Docker Compose 2.20 ou superio
 | Componente | Versão fixada |
 | --- | --- |
 | Python | 3.13.18 |
-| Django | 5.2.19, linha 5.2 LTS |
+| Django | 5.2.20, linha 5.2 LTS |
 | Django REST Framework | 3.18.3 |
 | Psycopg | 3.3.8, instalação binária |
 | Pillow | 13.0.0, validação/normalização das fotos |
