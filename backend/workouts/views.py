@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .creation import prepare_creation
 from .models import Workout, WorkoutExercise, WorkoutSession
 from .serializers import WorkoutSerializer, WorkoutStatusSerializer, WorkoutWriteSerializer
 
@@ -35,9 +36,12 @@ class WorkoutListView(APIView):
 
     @transaction.atomic
     def post(self, request):
+        fields, previous = prepare_creation(request, Workout)
+        if previous is not None:
+            return Response(WorkoutSerializer(own_workouts(request.user).get(pk=previous.pk)).data)
         serializer = WorkoutWriteSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        workout = serializer.save()
+        workout = serializer.save(**fields)
         return Response(WorkoutSerializer(own_workouts(request.user).get(pk=workout.pk)).data, status=201)
 
 

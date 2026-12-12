@@ -2,6 +2,8 @@
 
 Aplicação de academia em desenvolvimento, com interface pensada para celular. Já foram implementados cadastro, login por e-mail, edição de nome, logout, catálogo de exercícios, fichas pessoais e registro dos treinos realizados. A autenticação usa sessões do Django com cookies HttpOnly e proteção CSRF. O catálogo consulta os exercícios reais mantidos pelo Admin. Em **Meus treinos**, cada pessoa gerencia suas fichas, inicia uma sessão, registra séries, retoma o progresso salvo e consulta seu histórico de concluídos.
 
+A [revisão do beta](docs/beta-review.md) registra os testes de liberação, as correções de reenvio e recuperação de séries e as verificações pendentes no Render e no aparelho.
+
 **Estado atual:** sessões realizadas têm uma cópia independente da ficha, salvamento no servidor e proteção contra duplicação. A migração aditiva `workouts/0002` preserva as tabelas anteriores. Verificações e testes usam todos os aplicativos, incluindo workouts, sem excluir módulos ou silenciar verificações. Resultados e registros das etapas anteriores estão em [docs/validation.md](docs/validation.md).
 
 Durante o treino, cada exercício pode consultar **Último treino**, uma referência histórica compacta com data, carga e repetições das séries realizadas, pelo ID de origem e somente do próprio usuário. A consulta é em lote e não preenche os campos atuais. Sem histórico elegível aparece **Primeiro registro deste exercício**; sem vínculo de origem ou em falha de rede, a indisponibilidade é explicada. Regras, dependência dos PRs #1/#2 e roteiro estão em [docs/last-performance.md](docs/last-performance.md).

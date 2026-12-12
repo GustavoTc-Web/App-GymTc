@@ -24,6 +24,7 @@ type Props = {
 }
 
 export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, onSessionExpired }: Props) {
+  const [creationKey] = useState(newRequestKey)
   const [name, setName] = useState(workout?.name ?? '')
   const [description, setDescription] = useState(workout?.description ?? '')
   const [items, setItems] = useState<DraftItem[]>(() => (workout?.items ?? []).map(item => ({
@@ -110,7 +111,7 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
           ...(item.id === undefined ? {} : { id: item.id }), exercise_id: item.exercise.id, position: index + 1,
           sets: Number(item.sets), repetitions_min: Number(item.repetitions_min), repetitions_max: Number(item.repetitions_max),
         })),
-      })
+      }, creationKey)
       if (mounted.current) onSaved(result)
     } catch (failure) {
       if (!mounted.current) return

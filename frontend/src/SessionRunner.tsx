@@ -3,15 +3,22 @@ import { useLastPerformances } from './LastPerformance'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, endWorkoutSession, getWorkoutSession, isSessionExpired, saveSessionProgress } from './api'
 import type { SetInput, WorkoutSession } from './api'
+import { readSessionDraft, writeSessionDraft } from './sessionDraft'
+import type { Draft } from './sessionDraft'
 
-type Draft = { id: number; load: string; repetitions: string; completed: boolean }
-type Props = { session: WorkoutSession; disabled: boolean; onBack: () => void; onSessionExpired: () => void; onEnded: (session: WorkoutSession) => void }
+type Props = { accountId: number; session: WorkoutSession; disabled: boolean; onBack: () => void; onSessionExpired: () => void; onEnded: (session: WorkoutSession) => void }
 
 function draftsFrom(session: WorkoutSession): Draft[] {
   return session.exercises.flatMap(exercise => exercise.sets.map(set => ({ id: set.id, load: set.load_kg ?? '', repetitions: set.repetitions?.toString() ?? '', completed: set.completed })))
 }
 function payload(drafts: Draft[]): SetInput[] {
   return drafts.map(set => ({ id: set.id, load_kg: set.load.trim() === '' ? null : set.load.trim().replace(',', '.'), repetitions: set.repetitions.trim() === '' ? null : set.repetitions, completed: set.completed }))
+}
+function signatureOf(sets: SetInput[]) {
+  const numeric = (value: string | null) => value !== null && /^\d+(?:\.\d+)?$/.test(value) ? String(Number(value)) : value
+  return JSON.stringify(sets.map(set => ({
+    ...set, load_kg: numeric(set.load_kg), repetitions: numeric(set.repetitions),
+  })))
 }
 export function sessionDate(value: string) {
   return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
@@ -26,22 +33,30 @@ function message(failure: unknown) {
   return [failure.message, ...Object.values(failure.fields).flat()].join(' ')
 }
 
-export default function SessionRunner({ session, disabled, onBack, onSessionExpired, onEnded }: Props) {
+export default function SessionRunner({ accountId, session, disabled, onBack, onSessionExpired, onEnded }: Props) {
   const { references, loading: referencesLoading, failed: referencesFailed, retry: retryReferences } = useLastPerformances(session.id, onSessionExpired)
-  const [drafts, setDrafts] = useState(() => draftsFrom(session))
+  const localKey = `iron-book:session-draft:${accountId}:${session.id}`
+  const [initial] = useState(() => {
+    const server = draftsFrom(session)
+    const local = readSessionDraft(localKey, session.id, server)
+    const saved = signatureOf(payload(server))
+    const changed = local && signatureOf(payload(local.sets)) !== saved
+    return { saved, drafts: changed ? local.sets : server, conflict: Boolean(changed && local.revision !== session.revision) }
+  })
+  const [drafts, setDrafts] = useState(initial.drafts)
   const draftRef = useRef(drafts)
   const revision = useRef(session.revision)
-  const [saved, setSaved] = useState(() => JSON.stringify(payload(drafts)))
+  const [saved, setSaved] = useState(initial.saved)
   const savedRef = useRef(saved)
   const [saving, setSaving] = useState(false)
   const [ending, setEnding] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initial.conflict ? 'Há séries deste aparelho pendentes e o treino mudou no servidor. Confira os valores antes de carregar a versão salva.' : '')
   const [failedAction, setFailedAction] = useState<'completed' | 'cancelled' | null>(null)
-  const [conflict, setConflict] = useState(false)
+  const [conflict, setConflict] = useState(initial.conflict)
   const pending = useRef<Promise<boolean> | null>(null)
   const endPending = useRef(false)
   const mounted = useRef(true)
-  const signature = JSON.stringify(payload(drafts))
+  const signature = signatureOf(payload(drafts))
   const dirty = signature !== saved
 
   useEffect(() => {
@@ -58,15 +73,21 @@ export default function SessionRunner({ session, disabled, onBack, onSessionExpi
   function change(id: number, values: Partial<Draft>) {
     const updated = draftRef.current.map(set => set.id === id ? { ...set, ...values } : set)
     draftRef.current = updated
+    persistDraft()
     setDrafts(updated)
     if (!conflict) { setError(''); setFailedAction(null) }
+  }
+
+  function persistDraft(writePending = Boolean(pending.current)) {
+    const same = !writePending && signatureOf(payload(draftRef.current)) === savedRef.current
+    writeSessionDraft(localKey, same ? null : { sessionId: session.id, revision: revision.current, sets: draftRef.current })
   }
 
   async function save(): Promise<boolean> {
     if (pending.current) return pending.current
     if (conflict) return false
     const snapshot = payload(draftRef.current)
-    const key = JSON.stringify(snapshot)
+    const key = signatureOf(snapshot)
     if (key === savedRef.current) return true
     setSaving(true)
     setError('')
@@ -76,7 +97,10 @@ export default function SessionRunner({ session, disabled, onBack, onSessionExpi
         const result = await saveSessionProgress(session.id, revision.current, snapshot)
         revision.current = result.revision
         savedRef.current = key
-        if (mounted.current) setSaved(key)
+        if (mounted.current) {
+          persistDraft(false)
+          setSaved(key)
+        }
         return true
       } catch (failure) {
         if (mounted.current) {
@@ -117,6 +141,7 @@ export default function SessionRunner({ session, disabled, onBack, onSessionExpi
       const previousSaved = pending.current ? await pending.current : true
       if (action === 'completed' && (!previousSaved || !await save())) return
       const result = await endWorkoutSession(session.id, revision.current, action)
+      writeSessionDraft(localKey, null)
       if (mounted.current) onEnded(result)
     } catch (failure) {
       if (mounted.current) {
@@ -139,9 +164,10 @@ export default function SessionRunner({ session, disabled, onBack, onSessionExpi
     try {
       const result = await getWorkoutSession(session.id)
       if (!mounted.current) return
+      writeSessionDraft(localKey, null)
       if (result.status !== 'in_progress') { onEnded(result); return }
       const updated = draftsFrom(result)
-      const key = JSON.stringify(payload(updated))
+      const key = signatureOf(payload(updated))
       draftRef.current = updated
       savedRef.current = key
       revision.current = result.revision

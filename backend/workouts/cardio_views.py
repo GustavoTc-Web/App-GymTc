@@ -11,6 +11,7 @@ from django.views.decorators.csrf import csrf_protect
 from rest_framework import generics, serializers
 from rest_framework.response import Response
 
+from .creation import prepare_creation
 from .models import CardioSession
 from .pagination import ProgressPagination
 
@@ -80,8 +81,15 @@ class CardioListView(generics.ListCreateAPIView):
         })
         return response
 
-    def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        fields, previous = prepare_creation(request, CardioSession)
+        if previous is not None:
+            return Response(self.get_serializer(previous).data)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(owner=request.user, **fields)
+        return Response(serializer.data, status=201)
 
 
 @method_decorator(never_cache, name="dispatch")

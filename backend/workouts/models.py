@@ -18,6 +18,8 @@ class Workout(models.Model):
     is_active = models.BooleanField("ativo", default=True)
     created_at = models.DateTimeField("criado em", auto_now_add=True)
     updated_at = models.DateTimeField("atualizado em", auto_now=True)
+    creation_key = models.UUIDField(null=True, editable=False)
+    creation_hash = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta:
         ordering = ["name", "id"]
@@ -25,6 +27,7 @@ class Workout(models.Model):
         verbose_name_plural = "fichas de treino"
         constraints = [
             models.CheckConstraint(condition=models.Q(name__regex=r"\S"), name="workout_name_not_blank"),
+            models.UniqueConstraint(fields=["owner", "creation_key"], name="workout_unique_creation"),
         ]
 
     def clean(self):
@@ -110,6 +113,8 @@ class CardioSession(models.Model):
     distance_km = models.DecimalField(
         max_digits=8, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(Decimal("0.001"))],
     )
+    creation_key = models.UUIDField(null=True, editable=False)
+    creation_hash = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta:
         ordering = ["-performed_on", "-id"]
@@ -117,6 +122,7 @@ class CardioSession(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(duration_minutes__gt=0), name="cardio_positive_duration"),
             models.CheckConstraint(condition=models.Q(distance_km__isnull=True) | models.Q(distance_km__gt=0), name="cardio_positive_distance"),
+            models.UniqueConstraint(fields=["owner", "creation_key"], name="cardio_unique_creation"),
         ]
 
 

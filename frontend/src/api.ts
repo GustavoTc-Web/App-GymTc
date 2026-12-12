@@ -29,23 +29,38 @@ function validationMessages(value: unknown): string[] {
   return []
 }
 
-// Somente URLs relativas da API. Cookies são gerenciados pelo navegador.
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  let response: Response
+async function fetchFromApp<T>(url: string, options: RequestInit, consume: (response: Response) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  const parent = options.signal
+  const abort = () => controller.abort()
+  if (parent?.aborted) abort()
+  else parent?.addEventListener('abort', abort, { once: true })
+  const timeout = setTimeout(abort, 12000)
   try {
-    response = await fetch(`/api/${path}`, {
+    const response = await fetch(url, {
       ...options,
       credentials: 'same-origin',
       mode: 'same-origin',
       cache: 'no-store',
-      signal: options.signal
-        ? AbortSignal.any([options.signal, AbortSignal.timeout(12000)])
-        : AbortSignal.timeout(12000),
+      signal: controller.signal,
     })
+    return await consume(response)
+  } finally {
+    clearTimeout(timeout)
+    parent?.removeEventListener('abort', abort)
+  }
+}
+
+// Somente URLs relativas da API. Cookies são gerenciados pelo navegador.
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  let result: { response: Response; data: unknown }
+  try {
+    result = await fetchFromApp(`/api/${path}`, options, async response =>
+      ({ response, data: await response.json().catch(() => null) }))
   } catch {
     throw new ApiError(0, { detail: 'Não foi possível conectar. Verifique sua conexão e tente novamente.' })
   }
-  const data: unknown = await response.json().catch(() => null)
+  const { response, data } = result
   if (!response.ok) {
     const error = new ApiError(response.status, data)
     if (response.status >= 500 && !(response.status === 503 && error.code === 'password_reset_email_unavailable')) {
@@ -65,12 +80,12 @@ async function writeAuth<T>(method: 'POST' | 'PATCH', path: string, data: Record
   return write<T>(method, `auth/${path}/`, data)
 }
 
-async function write<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, data: unknown) {
+async function write<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, data: unknown, key?: string) {
   // Buscar antes de cada escrita acompanha a rotação do CSRF, inclusive em outras abas.
   const { csrfToken } = await request<{ csrfToken: string }>('auth/csrf/')
   return request<T>(path, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken, ...(key ? { 'Idempotency-Key': key } : {}) },
     body: JSON.stringify(data),
   })
 }
@@ -94,11 +109,15 @@ export async function uploadPhoto(photo: File, crop?: { x: number; y: number; si
 }
 export async function getPhotoForEditing(url: string, signal: AbortSignal): Promise<File> {
   if (!/^\/api\/auth\/photo\/[^/]+\/$/.test(url)) throw new ApiError(0, { detail: 'Foto indisponível. Selecione o arquivo original novamente.' })
-  let response: Response
-  try { response = await fetch(url, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) }) }
-  catch { throw new ApiError(0, { detail: 'Não foi possível carregar a foto salva. Tente novamente ou selecione o arquivo original.' }) }
-  if (!response.ok) throw new ApiError(response.status, await response.json().catch(() => ({ detail: 'Foto indisponível. Selecione o arquivo original novamente.' })))
-  return new File([await response.blob()], 'foto-salva.jpg', { type: 'image/jpeg' })
+  try {
+    return await fetchFromApp(url, { signal }, async response => {
+      if (!response.ok) throw new ApiError(response.status, await response.json().catch(() => ({ detail: 'Foto indisponível. Selecione o arquivo original novamente.' })))
+      return new File([await response.blob()], 'foto-salva.jpg', { type: 'image/jpeg' })
+    })
+  } catch (failure) {
+    if (failure instanceof ApiError) throw failure
+    throw new ApiError(0, { detail: 'Não foi possível carregar a foto salva. Tente novamente ou selecione o arquivo original.' })
+  }
 }
 export function removePhoto() { return write<UserResponse>('DELETE', 'auth/photo/', {}) }
 export function changePassword(current: string, password: string, confirmation: string) {
@@ -211,8 +230,8 @@ export function getCardio(modality: string, page: number, signal: AbortSignal) {
   return request<CardioPage>(`workouts/cardio/?${query}`, { signal })
 }
 
-export function saveCardio(id: number | null, data: CardioInput) {
-  return write<CardioSession>(id === null ? 'POST' : 'PUT', id === null ? 'workouts/cardio/' : `workouts/cardio/${id}/`, data)
+export function saveCardio(id: number | null, data: CardioInput, key?: string) {
+  return write<CardioSession>(id === null ? 'POST' : 'PUT', id === null ? 'workouts/cardio/' : `workouts/cardio/${id}/`, data, id === null ? key : undefined)
 }
 
 export function deleteCardio(id: number) {
@@ -227,8 +246,8 @@ export function getWorkout(id: number) {
   return request<Workout>(`workouts/${id}/`)
 }
 
-export function saveWorkout(id: number | null, data: WorkoutInput) {
-  return write<Workout>(id === null ? 'POST' : 'PUT', id === null ? 'workouts/' : `workouts/${id}/`, data)
+export function saveWorkout(id: number | null, data: WorkoutInput, key?: string) {
+  return write<Workout>(id === null ? 'POST' : 'PUT', id === null ? 'workouts/' : `workouts/${id}/`, data, id === null ? key : undefined)
 }
 
 export function setWorkoutActive(id: number, active: boolean) {

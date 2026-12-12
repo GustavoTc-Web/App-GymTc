@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, deleteCardio, getCardio, isSessionExpired, saveCardio } from './api'
 import type { CardioPage, CardioSession, CardioWeek } from './api'
+import { newRequestKey } from './newRequestKey'
 import './cardio.css'
 
-type Draft = { id: number | null; modality: string; date: string; duration: string; distance: string }
+type Draft = { id: number | null; key: string; modality: string; date: string; duration: string; distance: string }
 type Props = { active: boolean; version: number; onSessionExpired: () => void } & (
   { mode: 'manage'; onChanged: () => void } | { mode: 'progress' }
 )
@@ -82,6 +83,7 @@ export default function CardioProgress({ active, version, onSessionExpired, ...s
     setNotice('')
     setDraft({
       id: session?.id ?? null,
+      key: newRequestKey(),
       modality: session?.modality ?? '',
       date: session?.performed_on ?? data.today,
       duration: session ? String(session.duration_minutes) : '',
@@ -117,7 +119,7 @@ export default function CardioProgress({ active, version, onSessionExpired, ...s
       await saveCardio(draft.id, {
         modality: draft.modality, performed_on: draft.date,
         duration_minutes: Number(draft.duration), distance_km: distance || null,
-      })
+      }, draft.key)
       closeForm()
       setNotice(draft.id === null ? 'Cardio registrado.' : 'Registro atualizado.')
       setPage(1)

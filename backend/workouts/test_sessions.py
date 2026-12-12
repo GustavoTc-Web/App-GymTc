@@ -371,17 +371,20 @@ class SessionTransactionTests(TransactionTestCase):
 
     def test_additive_migration_preserves_populated_existing_tables(self):
         previous = [("workouts", "0001_initial")]
-        latest = [("workouts", "0002_workoutsession_sessionexercise_sessionset_and_more")]
+        with_sessions = [("workouts", "0002_workoutsession_sessionexercise_sessionset_and_more")]
         executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
         try:
             executor.migrate(previous)
-            models = [get_user_model(), Exercise, Workout, WorkoutExercise]
-            before = [list(model.objects.order_by("pk").values()) for model in models]
+            names = [("accounts", "User"), ("exercises", "Exercise"), ("workouts", "Workout"), ("workouts", "WorkoutExercise")]
+            def rows(targets):
+                registry = executor.loader.project_state(targets).apps
+                return [list(registry.get_model(*name).objects.order_by("pk").values()) for name in names]
+            before = rows(previous)
             self.assertTrue(all(before))  # Todas as tabelas antigas contêm fixtures.
             executor = MigrationExecutor(connection)
-            executor.migrate(latest)
-            after = [list(model.objects.order_by("pk").values()) for model in models]
-            self.assertEqual(before, after)
+            executor.migrate(with_sessions)
+            self.assertEqual(before, rows(with_sessions))
             self.assertEqual(WorkoutSession.objects.count(), 0)
         finally:
             MigrationExecutor(connection).migrate(latest)
