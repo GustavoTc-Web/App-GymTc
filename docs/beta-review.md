@@ -35,10 +35,25 @@ O ambiente usou PostgreSQL 17, armazenamento S3 de teste, HTTPS local e o mesmo 
 - **Emulador Android 35:** APK de QA com uma origem HTTPS local e conta isolada. Foram verificados login, gravação de 23 kg × 9 repetições, bloqueio e desbloqueio de tela, reabertura, finalização, histórico e leitura de cardio. O teste de encerramento logo após novo login perdeu o cookie na variante anterior e manteve a sessão na corrigida.
 - **APK online:** o Gradle montou `app.ironbook.mobile.beta` com a correção nativa. O pacote gerado em `.local/android-artifacts/beta-review/Iron-Book-beta-review.apk` aponta para `https://iron-book-beta.onrender.com`, tem HTTP desativado e a mesma assinatura do APK anterior. O teste autenticado deste relatório usou a variante isolada do emulador.
 
-## Liberação
+## Validação em produção
 
-1. Revise o PR e incorpore a correção em `feat/iron-book-online-beta`. O Blueprint segue essa branch com deploy automático desligado.
-2. Faça o deploy manual no Render. Em **Events**, confira o SHA do deploy e a execução de `workouts/0005_creation_keys`. Valide login, reabertura de sessão e persistência com uma conta apropriada para teste. Confirme também o limite de cadastro a partir de duas conexões distintas.
-3. Instale o APK atualizado do beta online para aplicar a correção nativa. Abra no Android físico com Wi-Fi desligado, entre, inicie um treino, salve uma série, bloqueie a tela e reabra. Finalize, saia, entre novamente e confira o histórico. Teste também a perda de sinal enquanto digita, a recuperação da série e o tempo de abertura depois de um período de inatividade.
+O PR #15 foi integrado em `main` e `feat/iron-book-online-beta` no commit `eb66c33fe854c61238f1ce30162719d498b5f87e`. Após o deploy manual informado pelo responsável, o Render serviu `index-DA0uJtTu.js`, o frontend da revisão. `/api/health/` retornou 200 com `status: ok` e `/api/auth/password/reset/` retornou 200 com `available: true`. A tabela `django_migrations` do Supabase do beta confirmou `workouts/0005_creation_keys` aplicada em 13 de dezembro de 2026 às 11h42 (Brasília). Falta confirmar o SHA diretamente no deploy **Live** do Render.
+
+Em 13 de dezembro de 2026, o pedido de recuperação recebeu HTTP 200 em produção. O responsável confirmou o recebimento do e-mail, a abertura do link HTTPS do Iron Book, a definição de uma nova senha, o login com a nova senha, a rejeição da senha anterior e a invalidação do link usado. A confirmação ocorreu na caixa de entrada e na conta do responsável, sem compartilhar senha ou link.
+
+## Pendências de liberação
+
+1. Confirme o SHA do deploy **Live** em **Render → iron-book-beta → Deploys**.
+2. Em uma conexão de teste sem tentativas recentes, envie no máximo seis cadastros vazios com CSRF válido. Esperam-se cinco respostas HTTP 400 por campos faltando e depois uma HTTP 429 por limite atingido. Pare no primeiro 429. Na segunda conexão, como 4G/5G com Wi-Fi desligado, repita uma única vez. Espera-se HTTP 400. O teste usa requisições inválidas e não cria contas.
+
+### Android físico pelo 4G/5G
+
+| Verificação | Resultado |
+| --- | --- |
+| Entrar, fechar o APK e reabrir logo após o login | Aguardando teste físico |
+| Registrar uma série e conferir a confirmação de salvamento | Aguardando teste físico |
+| Bloquear a tela e retomar o treino | Aguardando teste físico |
+| Digitar durante a perda de sinal e recuperar a série ao reconectar | Aguardando teste físico |
+| Finalizar e encontrar a sessão no histórico após sair e entrar | Aguardando teste físico |
 
 O APK online aponta para o mesmo site HTTPS e recebe o frontend publicado ao abrir. O deploy aplica a correção web e a migração aditiva. A atualização do APK aplica a persistência nativa do cookie. O modo Wi-Fi usa seu servidor local.
