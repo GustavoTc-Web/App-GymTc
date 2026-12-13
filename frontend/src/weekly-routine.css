@@ -95,8 +95,37 @@
 .routine-edit-day label { font-size: .88rem; }
 .routine-edit-day .button { min-height: 48px; padding-inline: 9px; font-size: .84rem; }
 .routine-actions { justify-content: flex-end; margin-top: 14px; }
-.routine-management { justify-content: flex-start; }
-.routine-management .button { min-height: 44px; }
+.routine-management { margin-top: 12px; }
+.routine-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.routine-management .routine-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 10px;
+  line-height: 1.25;
+  text-align: center;
+}
+.routine-action svg { flex: none; }
+.routine-action--edit { --routine-action-color: #9bd5ff; }
+.routine-action--archive { --routine-action-color: #ffd481; }
+.routine-action--delete { --routine-action-color: #ffadb3; }
+.routine-action--neutral { --routine-action-color: #c7d1df; }
+.routine-action--activate { --routine-action-color: #91e9b1; }
+.routine-management .routine-action:not(.button--primary) {
+  color: var(--routine-action-color);
+  border-color: var(--routine-action-color);
+  background: color-mix(in srgb, var(--routine-action-color) 9%, var(--routine-surface));
+}
+.routine-management .routine-action:not(.button--primary):hover:enabled {
+  background: color-mix(in srgb, var(--routine-action-color) 16%, var(--routine-surface));
+}
+.routine-danger-row { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--routine-border); }
 .archived-routines { display: grid; gap: 8px; margin-top: 16px; }
 .archived-routines h3 { margin: 0; }
 .archived-routines summary { padding-block: 6px; font-weight: 650; cursor: pointer; }
@@ -105,6 +134,7 @@
 .archived-routine-days dd { margin: 0; }
 
 @media (min-width: 600px) {
+  .routine-action-grid { display: flex; flex-wrap: wrap; }
   .routine-week { gap: 8px; }
   .routine-day { font-size: .9rem; padding: 8px; }
   .routine-day-plan, .routine-today { font-size: .76rem; }

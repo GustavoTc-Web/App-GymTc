@@ -9,6 +9,20 @@ import './weekly-routine.css'
 const weekdays = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
 const shortDays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 
+const actionPaths = {
+  create: 'M12 5v14M5 12h14',
+  edit: 'm15 6 3 3M4 20l4-1L20 7l-3-3L5 16z',
+  archive: 'M4 4h16v5H4zM6 9v11h12V9m-8 4h4',
+  consult: 'M4 5h6l2 3h8v11H4zM8 13h8',
+  delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v6m4-6v6',
+  activate: 'M4 12a8 8 0 1 1 3 6m-3-2v-4h4',
+}
+
+function RoutineIcon({ action }: { action: keyof typeof actionPaths }) {
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={actionPaths[action]} /></svg>
+}
+
 type Props = {
   workouts: Workout[]
   workoutsLoading: boolean
@@ -217,17 +231,21 @@ export default function WeeklyRoutine({
         {routine && <p className="secondary">Rotina semanal</p>}
         <h2 id="weekly-routine-title" className="page-title" ref={heading} tabIndex={-1}>{routine?.name ?? 'Rotina semanal'}</h2>
       </div>
-      {!loading && week && <button type="button" className="button button--primary"
-        disabled={disabled || saving || workoutsLoading} onClick={() => edit()}>Criar rotina</button>}
     </div>
-    {week && <div className="routine-actions routine-management">
+    {week && <div className="routine-management">
+      <div className="routine-action-grid">
+      <button type="button" className="button button--primary routine-action"
+        disabled={disabled || loading || saving || workoutsLoading} onClick={() => edit()}><RoutineIcon action="create" />Criar rotina</button>
       {routine && <>
-        <button type="button" className="button button--secondary" disabled={disabled || saving || workoutsLoading} onClick={() => edit(routine)}>Editar rotina</button>
-        <button type="button" className="button button--secondary" disabled={disabled || saving} onClick={() => void manage(routine, 'archive')}>Arquivar</button>
-        <button type="button" className="button button--secondary" disabled={disabled || saving} onClick={() => void manage(routine, 'delete')}>Excluir</button>
+        <button type="button" className="button routine-action routine-action--edit" disabled={disabled || saving || workoutsLoading} onClick={() => edit(routine)}><RoutineIcon action="edit" />Editar rotina</button>
+        <button type="button" className="button routine-action routine-action--archive" disabled={disabled || saving} onClick={() => void manage(routine, 'archive')}><RoutineIcon action="archive" />Arquivar</button>
       </>}
-      <button type="button" className="button button--secondary" aria-expanded={showArchived} aria-controls="archived-routines"
-        onClick={() => setShowArchived(value => !value)}>{showArchived ? 'Ocultar arquivadas' : 'Consultar arquivadas'}</button>
+      <button type="button" className="button routine-action routine-action--neutral" aria-expanded={showArchived} aria-controls="archived-routines"
+        onClick={() => setShowArchived(value => !value)}><RoutineIcon action="consult" />{showArchived ? 'Ocultar arquivadas' : 'Consultar arquivadas'}</button>
+      </div>
+      {routine && <div className="routine-danger-row">
+        <button type="button" className="button routine-action routine-action--delete" disabled={disabled || saving} onClick={() => void manage(routine, 'delete')}><RoutineIcon action="delete" />Excluir</button>
+      </div>}
     </div>}
     {loading && <p role="status">Carregando rotina…</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p>
@@ -295,9 +313,11 @@ export default function WeeklyRoutine({
               <dd>{planned ? planned.name + (planned.is_active ? '' : ' (ficha arquivada)') : id === null ? 'Descanso' : 'Ficha indisponível'}</dd></div>
           })}
         </dl>
-        <div className="routine-actions routine-management">
-          <button type="button" className="button button--primary" disabled={disabled || saving} onClick={() => void manage(plan, 'activate')}>Reativar</button>
-          <button type="button" className="button button--secondary" disabled={disabled || saving} onClick={() => void manage(plan, 'delete')}>Excluir</button>
+        <div className="routine-management">
+          <button type="button" className="button routine-action routine-action--activate" disabled={disabled || saving} onClick={() => void manage(plan, 'activate')}><RoutineIcon action="activate" />Reativar</button>
+          <div className="routine-danger-row">
+            <button type="button" className="button routine-action routine-action--delete" disabled={disabled || saving} onClick={() => void manage(plan, 'delete')}><RoutineIcon action="delete" />Excluir</button>
+          </div>
         </div>
       </details>)}
     </div>}
