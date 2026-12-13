@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import WorkoutEditor from './WorkoutEditor'
 import WorkoutSessionSummary from './WorkoutSessionSummary'
-import { ApiError, getWeeklyRoutine, getWorkoutSession, isSessionExpired, saveWeeklyRoutine } from './api'
-import type { WeeklyRoutine as Routine, WeeklyRoutineResponse, Workout, WorkoutSession } from './api'
+import { ApiError, changeRoutineStatus, deleteRoutinePlan, getRoutineManagement, getWorkoutSession, isSessionExpired, saveRoutinePlan } from './api'
+import type { WeeklyRoutine as Routine, RoutineManagement, StoredRoutine, Workout, WorkoutSession } from './api'
 import './weekly-routine.css'
 
 const weekdays = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
@@ -25,10 +25,12 @@ type Props = {
 export default function WeeklyRoutine({
   workouts, workoutsLoading, disabled, startDisabled, onStart, onResume, sessionVersion, onSessionExpired, onWorkoutCreated, onEditingChange,
 }: Props) {
-  const [week, setWeek] = useState<WeeklyRoutineResponse | null>(null)
+  const [week, setWeek] = useState<RoutineManagement | null>(null)
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const [summary, setSummary] = useState<number | null>(null)
   const [draft, setDraft] = useState<Routine | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [showArchived, setShowArchived] = useState(false)
   const [createFor, setCreateFor] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -55,7 +57,7 @@ export default function WeeklyRoutine({
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    void getWeeklyRoutine(controller.signal).then(result => {
+    void getRoutineManagement(controller.signal).then(result => {
       if (controller.signal.aborted) return
       setWeek(result)
     }).catch(failure => {
@@ -72,8 +74,9 @@ export default function WeeklyRoutine({
     focusDay.current = null
   }, [createFor, draft])
 
-  function edit() {
-    setDraft(routine ? { ...routine, days: [...routine.days] } : { name: '', days: Array(7).fill(null) })
+  function edit(plan?: StoredRoutine) {
+    setEditingId(plan?.id ?? null)
+    setDraft(plan ? { name: plan.name, days: [...plan.days] } : { name: '', days: Array(7).fill(null) })
     setNotice('')
     setError('')
     onEditingChange(true)
@@ -92,6 +95,32 @@ export default function WeeklyRoutine({
     setDraft(current => current && { ...current, days: current.days.map((id, index) => index === day ? workoutId : id) })
   }
 
+  async function manage(plan: StoredRoutine, action: 'archive' | 'activate' | 'delete') {
+    if (disabled || pending.current) return
+    if (action === 'delete' && !window.confirm(`Excluir “${plan.name}”? As fichas, os treinos realizados e o progresso serão preservados.`)) return
+    if (action === 'activate' && routine && !window.confirm(`Reativar “${plan.name}”? A rotina ativa “${routine.name}” será arquivada.`)) return
+    pending.current = true
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = action === 'delete' ? await deleteRoutinePlan(plan.id) : await changeRoutineStatus(plan.id, action === 'activate')
+      if (!mounted.current) return
+      setWeek(result)
+      setSummary(null)
+      setSelectedDay(null)
+      setNotice(action === 'delete' ? 'Rotina excluída.' : action === 'archive' ? 'Rotina arquivada.' : 'Rotina reativada.')
+      requestAnimationFrame(() => heading.current?.focus())
+    } catch (failure) {
+      if (!mounted.current) return
+      if (isSessionExpired(failure)) onSessionExpired()
+      else setError(failure instanceof ApiError ? failure.message : 'Não foi possível atualizar a rotina. Tente novamente.')
+    } finally {
+      pending.current = false
+      if (mounted.current) setSaving(false)
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!draft || pending.current || disabled) return
@@ -101,9 +130,11 @@ export default function WeeklyRoutine({
     pending.current = true
     setSaving(true)
     try {
-      const result = await saveWeeklyRoutine({ ...draft, name: draft.name.trim() })
+      const result = await saveRoutinePlan(editingId, { ...draft, name: draft.name.trim() })
       if (!mounted.current) return
       setWeek(result)
+      setSelectedDay(null)
+      setSummary(null)
       setNotice('Rotina salva.')
       closeEditor()
     } catch (failure) {
@@ -139,13 +170,15 @@ export default function WeeklyRoutine({
     <form onSubmit={save} aria-busy={saving}>
       <fieldset className="form-fields" disabled={disabled || saving}>
         <legend className="sr-only">Programação da semana</legend>
-        <h2 id="routine-editor-title" className="page-title">{routine ? 'Editar rotina semanal' : 'Criar rotina semanal'}</h2>
+        <h2 id="routine-editor-title" className="page-title">{editingId !== null ? 'Editar rotina semanal' : 'Criar rotina semanal'}</h2>
         <div className="field">
           <label htmlFor="routine-name">Nome da rotina</label>
           <input id="routine-name" ref={name} required maxLength={100} value={draft.name}
             onChange={event => setDraft({ ...draft, name: event.target.value })} />
         </div>
         <p className="secondary">Escolha uma ficha ou marque Descanso em cada dia. A programação se repete toda semana.</p>
+        {editingId === null && routine && <p className="notice notice--warning">Ao salvar, esta rotina ficará ativa e “{routine.name}” será arquivada.</p>}
+        <p className="secondary">Fichas arquivadas ficam vinculadas, mas só podem ser iniciadas após reativação. Excluir uma ficha deixa seus dias como Descanso.</p>
         {notice && <p role="status" className="notice notice--success">{notice}</p>}
         <div className="routine-edit-days">
           {weekdays.map((day, index) => <div className="routine-edit-day" key={day}>
@@ -184,9 +217,18 @@ export default function WeeklyRoutine({
         {routine && <p className="secondary">Rotina semanal</p>}
         <h2 id="weekly-routine-title" className="page-title" ref={heading} tabIndex={-1}>{routine?.name ?? 'Rotina semanal'}</h2>
       </div>
-      {!loading && !error && <button type="button" className={`button button--${routine ? 'secondary' : 'primary'}`}
-        disabled={disabled || workoutsLoading} onClick={edit}>{routine ? 'Editar rotina' : 'Criar rotina'}</button>}
+      {!loading && week && <button type="button" className="button button--primary"
+        disabled={disabled || saving || workoutsLoading} onClick={() => edit()}>Criar rotina</button>}
     </div>
+    {week && <div className="routine-actions routine-management">
+      {routine && <>
+        <button type="button" className="button button--secondary" disabled={disabled || saving || workoutsLoading} onClick={() => edit(routine)}>Editar rotina</button>
+        <button type="button" className="button button--secondary" disabled={disabled || saving} onClick={() => void manage(routine, 'archive')}>Arquivar</button>
+        <button type="button" className="button button--secondary" disabled={disabled || saving} onClick={() => void manage(routine, 'delete')}>Excluir</button>
+      </>}
+      <button type="button" className="button button--secondary" aria-expanded={showArchived} aria-controls="archived-routines"
+        onClick={() => setShowArchived(value => !value)}>{showArchived ? 'Ocultar arquivadas' : 'Consultar arquivadas'}</button>
+    </div>}
     {loading && <p role="status">Carregando rotina…</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p>
       <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
@@ -241,6 +283,24 @@ export default function WeeklyRoutine({
         </>}
       </div>
     </>}
+    {week && showArchived && <div id="archived-routines" className="archived-routines">
+      <h3>Rotinas arquivadas</h3>
+      {week.archived.length === 0 && <p className="secondary">Nenhuma rotina arquivada.</p>}
+      {week.archived.map(plan => <details key={plan.id} className="routine-workout">
+        <summary>{plan.name}</summary>
+        <dl className="archived-routine-days">
+          {plan.days.map((id, index) => {
+            const planned = id === null ? null : byId.get(id)
+            return <div key={weekdays[index]}><dt>{weekdays[index]}</dt>
+              <dd>{planned ? planned.name + (planned.is_active ? '' : ' (ficha arquivada)') : id === null ? 'Descanso' : 'Ficha indisponível'}</dd></div>
+          })}
+        </dl>
+        <div className="routine-actions routine-management">
+          <button type="button" className="button button--primary" disabled={disabled || saving} onClick={() => void manage(plan, 'activate')}>Reativar</button>
+          <button type="button" className="button button--secondary" disabled={disabled || saving} onClick={() => void manage(plan, 'delete')}>Excluir</button>
+        </div>
+      </details>)}
+    </div>}
   </section>
 }
 

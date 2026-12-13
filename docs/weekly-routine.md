@@ -1,6 +1,8 @@
 # Rotina semanal
 
-Em **Meus treinos → Fichas**, crie uma rotina com nome livre. Cada conta tem uma rotina semanal, de segunda a domingo. Em cada dia, selecione uma ficha própria ou **Descanso**. **Criar ficha** abre o editor da ficha no contexto daquele dia, com adição de exercícios em lote. **Salvar treino** grava a ficha e a seleciona no rascunho do dia. **Salvar rotina** confirma a programação. Uma ficha criada continua em Fichas mesmo se você cancelar a edição da rotina.
+Em **Meus treinos → Fichas**, cada conta pode guardar várias rotinas semanais, com até uma ativa. Cada rotina tem nome e sete dias de programação. Em cada dia, selecione uma ficha própria ou **Descanso**. **Criar ficha** abre o editor no contexto daquele dia. **Salvar treino** grava a ficha e a seleciona no rascunho do dia. **Salvar rotina** confirma a programação. Uma ficha criada continua em Fichas mesmo se você cancelar a edição da rotina.
+
+Ao salvar uma nova rotina, a atual passa para **Consultar arquivadas**. O editor avisa antes de salvar. **Arquivar** libera o calendário ativo e guarda a rotina para consulta. **Reativar** recoloca a rotina no calendário e pede confirmação caso haja outra ativa. **Excluir** pede confirmação e remove a rotina e seus vínculos de calendário. As fichas, sessões, séries e dados de progresso são preservados.
 
 A rotina se repete semanalmente. O dia atual usa o fuso `America/Sao_Paulo` e fica marcado como **Hoje**. Toque em qualquer dia para consultar a ficha programada e iniciar um treino. Cada treino entra no histórico pela data em que foi executado. Alterar a rotina preserva as sessões, as séries e o progresso já registrado.
 
@@ -18,7 +20,9 @@ Uma ficha pode ser usada em vários dias. Arquivá-la mantém o vínculo e bloqu
 
 A API exige sessão, confere a propriedade das fichas e exige CSRF no PUT. Um salvamento inválido conserva a última semana gravada.
 
-A migração aditiva `workouts/0003_weekly_routine` cria as tabelas da rotina. Para atualizar uma instalação local existente, preserve o `.env` e os volumes e execute na raiz:
+A interface usa `GET /api/workouts/routines/` para consultar calendário e arquivadas, e `POST` nessa rota para criar e ativar. Em `/api/workouts/routines/{id}/`, `PUT` edita a semana, `PATCH` recebe `{"is_active": true}` ou `{"is_active": false}` e `DELETE` exclui. A troca bloqueia a conta durante a transação, arquiva a anterior e ativa a escolhida. Uma restrição parcial do PostgreSQL garante no máximo uma ativa por conta. A rota singular continua oferecendo leitura e edição da rotina ativa.
+
+A migração `workouts/0006_multiple_weekly_routines` mantém as rotinas anteriores como ativas e preserva IDs e dias. No Render, após integrar o PR à branch `feat/iron-book-online-beta`, faça o deploy manual desse commit e confirme a aplicação de `0006` nos logs. O APK online atual carrega a interface pelo site. Para atualizar uma instalação local, preserve o `.env` e os volumes e execute na raiz:
 
 ```powershell
 docker compose build backend frontend
@@ -33,3 +37,4 @@ docker compose up -d
 2. Use **Criar ficha** na terça para montar Pull com exercícios de costas e bíceps. Faça o mesmo para os dias de Legs, Upper e Lower. Deixe quinta e domingo como **Descanso**. Salve a rotina e recarregue.
 3. Confira o destaque em **Hoje** e toque em terça. Inicie Pull e veja apenas os exercícios dessa ficha. Registre uma série e finalize. A sessão aparece em Progresso na data real.
 4. Selecione quinta e confira o descanso. Edite a rotina e confirme que a sessão de Pull continua em Progresso. Alterne entre **Fichas** e **Progresso** em 393 px e desktop e confira a linha da aba ativa, o alinhamento e o foco pelo teclado.
+5. Arquive **PPL – Upper/Lower**. Crie **Upper/Lower 2×** com Upper na segunda e quinta, Lower na terça e sexta e descanso nos demais dias. Recarregue, saia e entre novamente. Abra **Consultar arquivadas** e confira os sete dias da PPL. Reative-a para verificar a troca e verifique em **Progresso → Sessões** se o treino antigo permanece. Use uma segunda conta para conferir o isolamento.
