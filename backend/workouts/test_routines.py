@@ -104,6 +104,47 @@ class WeeklyRoutineTests(TestCase):
         self.assertEqual(self.write("delete", detail, {}).status_code, 200)
         self.assertEqual(self.client.get(self.url).json()["routine"]["days"], [None, self.pull.pk, None, None, None, None, None])
 
+    def test_multiple_routines_survive_relogin_and_preserve_history(self):
+        url = reverse("workouts:routines")
+        self.assertEqual(self.write("put", self.url, self.data).status_code, 200)
+        original = self.client.get(url).json()["routine"]["id"]
+        detail = reverse("workouts:routine-detail", args=[original])
+        alternate_days = [self.push.pk, self.pull.pk, None, self.push.pk, self.pull.pk, None, None]
+        past = datetime(2026, 12, 1, 13, tzinfo=timezone.utc)
+        history = self.create_session(self.pull, past, past + timedelta(minutes=30))
+        self.assertEqual(self.write("patch", detail, {"is_active": False}).json()["archived"][0]["days"], self.days)
+        self.assertEqual(self.write("post", url, {"name": "Upper/Lower 2×", "days": alternate_days}).status_code, 201)
+        self.client.logout()
+        self.client.force_login(self.user)
+        state = self.client.get(url).json()
+        replacement = state["routine"]["id"]
+        self.assertEqual(state["routine"]["days"], alternate_days)
+        self.assertEqual(state["archived"][0]["id"], original)
+        state = self.write("patch", detail, {"is_active": True}).json()
+        self.assertEqual(state["routine"]["id"], original)
+        self.assertEqual(state["archived"][0]["id"], replacement)
+        self.assertEqual(self.write("delete", detail, {}).status_code, 200)
+        self.assertFalse(WeeklyRoutineDay.objects.filter(routine_id=original).exists())
+        self.assertTrue(Workout.objects.filter(pk=self.pull.pk).exists())
+        self.assertTrue(WorkoutSession.objects.filter(pk=history, source_workout=self.pull).exists())
+
+    def test_management_checks_owner_csrf_and_rolls_back_activation(self):
+        url = reverse("workouts:routines")
+        first = self.write("post", url, self.data)
+        self.assertEqual(first.status_code, 201)
+        plan = first.json()["routine"]
+        with patch.object(WeeklyRoutineDay.objects, "bulk_create", side_effect=RuntimeError("falha de teste")):
+            self.assertEqual(self.write("post", url, {**self.data, "name": "Nova"}).status_code, 500)
+        self.assertEqual(self.client.get(url).json()["routine"], plan)
+        second = self.write("post", url, {**self.data, "name": "Nova"}).json()
+        self.assertEqual(second["archived"][0], {**plan, "is_active": False})
+        detail = reverse("workouts:routine-detail", args=[plan["id"]])
+        self.assertEqual(self.client.patch(detail, {"is_active": True}, format="json").status_code, 403)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).json()["archived"], [])
+        for method, data in (("patch", {"is_active": True}), ("put", self.data), ("delete", {})):
+            self.assertEqual(self.write(method, detail, data).status_code, 404)
+
     def create_session(self, workout, started_at, ended_at=None, status="completed", owner=None):
         session = WorkoutSession.objects.create(
             owner=owner or self.user, source_workout=workout, workout_name=workout.name, start_key=uuid4(),

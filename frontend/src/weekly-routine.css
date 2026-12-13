@@ -95,6 +95,14 @@
 .routine-edit-day label { font-size: .88rem; }
 .routine-edit-day .button { min-height: 48px; padding-inline: 9px; font-size: .84rem; }
 .routine-actions { justify-content: flex-end; margin-top: 14px; }
+.routine-management { justify-content: flex-start; }
+.routine-management .button { min-height: 44px; }
+.archived-routines { display: grid; gap: 8px; margin-top: 16px; }
+.archived-routines h3 { margin: 0; }
+.archived-routines summary { padding-block: 6px; font-weight: 650; cursor: pointer; }
+.archived-routine-days { display: grid; gap: 6px; margin: 8px 0; }
+.archived-routine-days > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.archived-routine-days dd { margin: 0; }
 
 @media (min-width: 600px) {
   .routine-week { gap: 8px; }

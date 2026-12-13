@@ -76,12 +76,14 @@ class WorkoutExercise(models.Model):
 
 
 class WeeklyRoutine(models.Model):
-    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="weekly_routine")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="weekly_routines")
     name = models.CharField("nome", max_length=100)
+    is_active = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(name__regex=r"\S"), name="weekly_routine_name_not_blank"),
+            models.UniqueConstraint(fields=["owner"], condition=models.Q(is_active=True), name="weekly_routine_one_active"),
         ]
 
 

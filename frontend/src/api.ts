@@ -203,6 +203,7 @@ export function getWorkouts(status: 'active' | 'archived' | 'all', signal: Abort
 }
 
 export type WeeklyRoutine = { name: string; days: (number | null)[] }
+export type StoredRoutine = WeeklyRoutine & { id: number; is_active: boolean }
 type RoutineSession = { id: number; status: 'in_progress' | 'completed' }
 export type WeeklyRoutineResponse = {
   routine: WeeklyRoutine | null
@@ -213,6 +214,29 @@ export type WeeklyRoutineResponse = {
 
 export function getWeeklyRoutine(signal: AbortSignal) {
   return request<WeeklyRoutineResponse>('workouts/routine/', { signal })
+}
+
+export type RoutineManagement = Omit<WeeklyRoutineResponse, 'routine'> & {
+  routine: StoredRoutine | null
+  archived: StoredRoutine[]
+}
+
+export function getRoutineManagement(signal: AbortSignal) {
+  return request<RoutineManagement>('workouts/routines/', { signal })
+}
+
+export function saveRoutinePlan(id: number | null, plan: WeeklyRoutine) {
+  return id === null
+    ? write<RoutineManagement>('POST', 'workouts/routines/', plan)
+    : write<RoutineManagement>('PUT', `workouts/routines/${id}/`, plan)
+}
+
+export function changeRoutineStatus(id: number, active: boolean) {
+  return write<RoutineManagement>('PATCH', `workouts/routines/${id}/`, { is_active: active })
+}
+
+export function deleteRoutinePlan(id: number) {
+  return write<RoutineManagement>('DELETE', `workouts/routines/${id}/`, {})
 }
 
 export type CardioInput = { modality: string; performed_on: string; duration_minutes: number; distance_km: string | null }
