@@ -17,6 +17,7 @@
   "dependencies": {
     "@capacitor/android": "8.6.2",
     "@capacitor/core": "8.6.2",
+    "@fontsource-variable/dm-sans": "5.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

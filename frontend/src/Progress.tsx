@@ -1,3 +1,5 @@
+import LoadChart from './LoadChart'
+import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getExerciseProgress, getProgressOrigins, getSessionHistory, getWorkoutSession, isSessionExpired } from './api'
 import type { ExerciseProgress, PageResult, ProgressOrigin, SessionSummary, WorkoutSession } from './api'
@@ -36,14 +38,13 @@ export default function Progress({ active = true, cardioVersion, ...props }: Pro
   const [area, setArea] = useState<'strength' | 'cardio'>('strength')
   const [cardioOpened, setCardioOpened] = useState(false)
   return <section className="progress-page" aria-labelledby="progress-title">
-    <header className="progress-page-heading">
-      <h2 id="progress-title">Progresso</h2>
-      <p>Histórico e evolução dos seus treinos</p>
+    <header className="progress-controls">
+      <h2 id="progress-title"><Icon name="trend" size={24} />Progresso</h2>
+      <nav className="section-tabs progress-areas" aria-label="Tipo de progresso">
+        <button type="button" className="button button--secondary" aria-pressed={area === 'strength'} onClick={() => setArea('strength')}>Musculação</button>
+        <button type="button" className="button button--secondary" aria-pressed={area === 'cardio'} onClick={() => { setArea('cardio'); setCardioOpened(true) }}>Cardio</button>
+      </nav>
     </header>
-    <nav className="section-tabs progress-areas" aria-label="Tipo de progresso">
-      <button type="button" className="button button--secondary" aria-pressed={area === 'strength'} onClick={() => setArea('strength')}>Musculação</button>
-      <button type="button" className="button button--secondary" aria-pressed={area === 'cardio'} onClick={() => { setArea('cardio'); setCardioOpened(true) }}>Cardio</button>
-    </nav>
     <div hidden={area !== 'strength'}>
       <nav className="section-tabs progress-filters" aria-label="Consultar progresso de musculação">
         <button type="button" className="button button--secondary" aria-pressed={view === 'exercise'} onClick={() => setView('exercise')}>Por exercício</button>
@@ -114,7 +115,10 @@ function ExerciseHistory({ version, onSessionExpired }: Props) {
     </div>}
     {origin === 'removed' && <p className="notice notice--warning">A origem foi removida. Cada ocorrência é apresentada separadamente; nomes iguais não identificam o mesmo exercício.</p>}
     {loading && origin && <p role="status">Carregando séries realizadas…</p>}
-    {result && (result.results.length === 0 ? <p className="empty-state">Nenhum registro concluído para este exercício.</p> : <ExerciseSessionCards records={result.results} />)}
+    {result && (result.results.length === 0 ? <p className="empty-state">Nenhum registro concluído para este exercício.</p> : <>
+      <LoadChart records={result.results} />
+      <ExerciseSessionCards records={result.results} />
+    </>)}
     {result && <Pages result={result} page={page} busy={loading} onPage={setPage} />}
   </div>
 }
@@ -161,9 +165,9 @@ function SessionHistory({ version, onSessionExpired }: Props) {
     </div> : loading ? <p role="status">Carregando sessões…</p> : result && (
       result.results.length === 0 ? <p className="empty-state">Você ainda não concluiu nenhum treino.</p>
         : <ul className="progress-sessions">{result.results.map(session => <li key={session.id} className="progress-card">
-          <div><h4>{session.workout_name}</h4>
+          <Icon name="dumbbell" size={25} /><div><h4>{session.workout_name}</h4>
             <time dateTime={session.ended_at || session.started_at}>{sessionDate(session.ended_at || session.started_at)}</time>
-            <span className="secondary"> · {duration(session.duration_seconds)}</span>
+            <span className="secondary">{duration(session.duration_seconds)}</span>
           </div>
           <button type="button" className="button button--secondary" disabled={busy} onClick={() => void show(session.id)}>Ver detalhes<span className="sr-only"> de {session.workout_name}</span></button>
         </li>)}</ul>

@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { DemonstrationButton } from './Demonstrations'
 import type { Exercise, ExerciseMetadata } from './api'
 
@@ -38,10 +39,10 @@ export default function ExerciseGroups({ exercises, metadata, filtered, onSelect
           <div className="exercise-info"><h3>{exercise.name}</h3><p className="secondary">{exercise.equipment_label}</p></div>
           <div className="exercise-row-actions">
             {onSelect && <button type="button" className="button button--secondary" disabled={selectionDisabled}
-              aria-pressed={position > 0} aria-label={`Selecionar ${exercise.name} · ${exercise.equipment_label}`}
+              aria-pressed={position > 0} aria-label={`${position ? position + ' ' : ''}Selecionar ${exercise.name} · ${exercise.equipment_label}`}
               onClick={() => onSelect(exercise)}>
               {position > 0 && <span className="exercise-selection-order" aria-hidden="true">{position}</span>}
-              Selecionar
+              {position > 0 && ' '}Selecionar
             </button>}
             <DemonstrationButton exercise={exercise} onSessionExpired={onSessionExpired} />
           </div>
@@ -56,10 +57,10 @@ export default function ExerciseGroups({ exercises, metadata, filtered, onSelect
       if (filtered && count === 0) return null
       const isParent = metadata.muscle_group_sections.some(parent => parent.value === section.value)
       return <details className="muscle-section" key={section.value} open={filtered && count > 0}>
-        <summary><span>{section.label}</span><span className="group-count">{countLabel(count)}</span></summary>
+        <summary><span>{section.label}</span><span className="group-count">{countLabel(count)}</span><Icon name="down" size={18} /></summary>
         {isParent ? <div className="muscle-subgroups">{section.groups.map(group => filtered && group.exercises.length === 0 ? null :
           <details className="muscle-subgroup" key={group.value} open={filtered && group.exercises.length > 0}>
-            <summary><span>{group.label}</span><span className="group-count">{countLabel(group.exercises.length)}</span></summary>
+            <summary><span>{group.label}</span><span className="group-count">{countLabel(group.exercises.length)}</span><Icon name="down" size={18} /></summary>
             {rows(group)}
           </details>)}</div> : rows(section.groups[0])}
       </details>

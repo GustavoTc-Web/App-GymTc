@@ -1,14 +1,12 @@
 .workout-editor {
-  --workout-panel: #172438;
-  --workout-border: #354961;
   max-width: 780px;
   margin: 0 auto;
 }
 
 .workout-editor-intro {
   padding: 16px;
-  background: linear-gradient(130deg, #1b3a58, #172b44 64%, #162437);
-  border: 1px solid #375475;
+  background: var(--panel-highlight);
+  border: 1px solid var(--color-border);
   border-radius: 18px;
 }
 
@@ -21,7 +19,6 @@
 
 .workout-editor-intro .field { margin: 0; }
 .workout-editor-intro label { font-size: .9rem; }
-.workout-editor-intro input, .workout-editor-intro textarea { background: #111e30; }
 .workout-editor-description { margin-top: 2px; }
 .workout-editor-description summary {
   width: fit-content;
@@ -33,7 +30,6 @@
 }
 .workout-editor-description .field { margin-bottom: 14px; }
 .workout-editor .workout-picker-trigger { width: 100%; gap: 8px; }
-.workout-picker-trigger span { font-weight: 500; font-size: 1.25em; line-height: 1; }
 
 .workout-editor-exercises {
   display: flex;
@@ -47,16 +43,16 @@
 .workout-editor-empty {
   margin: 0;
   padding: 12px 14px;
-  border: 1px dashed var(--workout-border);
+  border: 1px dashed var(--color-border);
   border-radius: 12px;
-  background: #131f32;
+  background: var(--color-surface);
 }
 .workout-editor .planned-items { gap: 8px; margin: 0; }
 .workout-editor .workout-plan-item {
   padding: 10px 12px;
-  border-color: var(--workout-border);
+  border-color: var(--color-border);
   border-radius: 12px;
-  background: var(--workout-panel);
+  background: var(--color-surface);
 }
 .workout-plan-summary {
   display: flex;
@@ -74,18 +70,18 @@
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
-  border-color: #4a617a;
+  border-color: var(--color-control-border);
   background: transparent;
   font-size: .84rem;
 }
-.workout-editor .workout-plan-actions .button:hover:enabled { border-color: var(--color-accent); background: #1e354e; }
-.workout-editor .workout-plan-actions .button:disabled { color: var(--color-muted); border-color: var(--workout-border); }
-.workout-editor .workout-plan-actions .button[aria-expanded="true"] { color: #a1e6ff; background: #1e3b51; border-color: #48809d; }
+.workout-editor .workout-plan-actions .button:hover:enabled { border-color: var(--color-accent); background: var(--color-selected); }
+.workout-editor .workout-plan-actions .button:disabled { color: var(--color-muted); border-color: var(--color-border); }
+.workout-editor .workout-plan-actions .button[aria-expanded="true"] { color: var(--color-accent-hover); background: var(--color-selected); border-color: var(--color-accent); }
 .workout-editor .prescription-fields:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  border-top: 1px solid var(--workout-border);
+  border-top: 1px solid var(--color-border);
   margin-top: 9px;
   padding-top: 10px;
 }
@@ -100,7 +96,7 @@
   gap: 8px;
   margin-top: 17px;
   padding: 10px 0 max(10px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--workout-border);
+  border-top: 1px solid var(--color-border);
   background: var(--color-background);
 }
 
@@ -114,12 +110,12 @@
   padding: 0;
   overflow: hidden;
   color: var(--color-text);
-  background: #131f32;
-  border: 1px solid #375475;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 18px 18px 0 0;
-  box-shadow: 0 20px 68px rgb(0 0 0 / 48%);
+  box-shadow: var(--shadow-float);
 }
-.workout-picker::backdrop { background: rgb(7 12 23 / 78%); }
+.workout-picker::backdrop { background: var(--color-backdrop); }
 .workout-picker-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
 .workout-picker-header {
   display: flex;
@@ -127,8 +123,8 @@
   align-items: flex-start;
   gap: 10px;
   padding: var(--picker-padding);
-  border-bottom: 1px solid #354961;
-  background: linear-gradient(130deg, #1b3a58, #172b44 64%, #162437);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--panel-highlight);
 }
 .workout-picker-header h2 { margin: 0; font-size: clamp(22px, 5vw, 30px); line-height: 1.18; }
 .workout-picker-header p { margin: 3px 0 0; font-size: .825rem; }
@@ -138,34 +134,34 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 12px;
-  background: #172438;
-  border-color: #354961;
+  background: var(--color-surface);
+  border-color: var(--color-border);
   border-radius: 12px;
 }
 .workout-picker .exercise-filters label { font-size: .85rem; }
 .workout-picker .exercise-filter-actions { gap: 8px; }
 .workout-picker .exercise-filter-actions .button { padding: 6px 9px; min-height: 44px; font-size: .84rem; }
 .workout-picker .exercise-results { padding-top: 9px; }
-.workout-picker .exercise-results > .secondary { margin: 3px 0 8px; }
-.workout-picker .muscle-section { border-color: #354961; background: #172438; }
+.workout-picker .result-count { margin: 3px 0 8px; }
+.workout-picker .muscle-section { border-color: var(--color-border); background: var(--color-surface); }
 .workout-picker .muscle-section > summary { min-height: 44px; padding: 8px 12px; color: var(--color-accent-hover); }
-.workout-picker .exercise-row { padding: 8px 0; border-color: #354961; }
+.workout-picker .exercise-row { flex-wrap: wrap; padding: 8px 0; border-color: var(--color-border); }
 .workout-picker .exercise-row h3 { font-size: .93rem; }
 .workout-picker .exercise-row .button { font-size: .82rem; }
 .workout-picker .exercise-row-actions { align-items: flex-start; }
-.workout-picker .exercise-row-actions .button[aria-pressed="true"] { gap: 6px; border-color: #48809d; background: #1e3b51; color: #a1e6ff; }
+.workout-picker .exercise-row-actions .button[aria-pressed="true"] { gap: 6px; border-color: var(--color-accent); background: var(--color-selected); color: var(--color-accent-hover); }
 .exercise-selection-order {
   padding: 0 5px;
   border-radius: 5px;
-  background: #2c5671;
-  color: #e0f7ff;
+  background: var(--color-selected);
+  color: var(--color-accent-hover);
   font-size: .78rem;
   font-variant-numeric: tabular-nums;
 }
 .workout-picker-actions {
   padding: 10px var(--picker-padding) max(10px, env(safe-area-inset-bottom));
-  border-top: 1px solid #354961;
-  background: #172438;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 .workout-picker-actions .button { width: 100%; }
 

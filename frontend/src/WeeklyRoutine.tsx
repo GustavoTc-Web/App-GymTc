@@ -1,3 +1,5 @@
+import ActionMenu from './ActionMenu'
+import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import WorkoutEditor from './WorkoutEditor'
@@ -8,20 +10,6 @@ import './weekly-routine.css'
 
 const weekdays = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
 const shortDays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
-
-const actionPaths = {
-  create: 'M12 5v14M5 12h14',
-  edit: 'm15 6 3 3M4 20l4-1L20 7l-3-3L5 16z',
-  archive: 'M4 4h16v5H4zM6 9v11h12V9m-8 4h4',
-  consult: 'M4 5h6l2 3h8v11H4zM8 13h8',
-  delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v6m4-6v6',
-  activate: 'M4 12a8 8 0 1 1 3 6m-3-2v-4h4',
-}
-
-function RoutineIcon({ action }: { action: keyof typeof actionPaths }) {
-  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={actionPaths[action]} /></svg>
-}
 
 type Props = {
   workouts: Workout[]
@@ -228,79 +216,41 @@ export default function WeeklyRoutine({
   return <section className="weekly-routine" aria-labelledby="weekly-routine-title">
     <div className="routine-heading">
       <div>
-        {routine && <p className="secondary">Rotina semanal</p>}
+        {routine && <p className="eyebrow"><Icon name="calendar" size={16} /> Rotina semanal</p>}
         <h2 id="weekly-routine-title" className="page-title" ref={heading} tabIndex={-1}>{routine?.name ?? 'Rotina semanal'}</h2>
       </div>
+      {week && <ActionMenu label="Gerenciar rotinas">
+        {routine && <>
+          <button type="button" disabled={disabled || saving || workoutsLoading} onClick={() => edit(routine)}>
+            <Icon name="edit" />Editar rotina
+          </button>
+          <button type="button" disabled={disabled || loading || saving || workoutsLoading} onClick={() => edit()}>
+            <Icon name="add" />Criar rotina
+          </button>
+          <button type="button" disabled={disabled || saving} onClick={() => void manage(routine, 'archive')}>
+            <Icon name="archive" />Arquivar rotina
+          </button>
+        </>}
+        <button type="button" aria-expanded={showArchived} aria-controls="archived-routines"
+          onClick={() => setShowArchived(value => !value)}>
+          <Icon name="folder" />{showArchived ? 'Ocultar arquivadas' : 'Consultar arquivadas'}
+        </button>
+        {routine && <button type="button" className="danger-action" disabled={disabled || saving} onClick={() => void manage(routine, 'delete')}>
+          <Icon name="delete" />Excluir rotina
+        </button>}
+      </ActionMenu>}
     </div>
-    {week && <div className="routine-management">
-      <div className="routine-action-grid">
-      <button type="button" className="button button--primary routine-action"
-        disabled={disabled || loading || saving || workoutsLoading} onClick={() => edit()}><RoutineIcon action="create" />Criar rotina</button>
-      {routine && <>
-        <button type="button" className="button routine-action routine-action--edit" disabled={disabled || saving || workoutsLoading} onClick={() => edit(routine)}><RoutineIcon action="edit" />Editar rotina</button>
-        <button type="button" className="button routine-action routine-action--archive" disabled={disabled || saving} onClick={() => void manage(routine, 'archive')}><RoutineIcon action="archive" />Arquivar</button>
-      </>}
-      <button type="button" className="button routine-action routine-action--neutral" aria-expanded={showArchived} aria-controls="archived-routines"
-        onClick={() => setShowArchived(value => !value)}><RoutineIcon action="consult" />{showArchived ? 'Ocultar arquivadas' : 'Consultar arquivadas'}</button>
-      </div>
-      {routine && <div className="routine-danger-row">
-        <button type="button" className="button routine-action routine-action--delete" disabled={disabled || saving} onClick={() => void manage(routine, 'delete')}><RoutineIcon action="delete" />Excluir</button>
-      </div>}
+    {week && !routine && <div className="empty-state">
+      <p>Organize suas fichas e dias de descanso na semana.</p>
+      <button type="button" className="button button--primary" disabled={disabled || loading || saving || workoutsLoading} onClick={() => edit()}>
+        <Icon name="add" />Criar rotina
+      </button>
     </div>}
     {loading && <p role="status">Carregando rotina…</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p>
       <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
     </div>}
     {notice && <p role="status" className="notice notice--success">{notice}</p>}
-    {routine && <>
-      <div className="routine-week" role="group" aria-label="Dias da semana">
-        {weekdays.map((day, index) => {
-          const id = routine.days[index]
-          const label = id === null ? 'Descanso' : byId.get(id)?.name ?? 'Ficha'
-          return <button key={day} type="button" className="routine-day" aria-pressed={index === selected}
-            aria-current={index === today ? 'date' : undefined} aria-controls="routine-day-training"
-            aria-label={`${day}, ${label}`} onClick={() => { setSelectedDay(index); setSummary(null) }}>
-            <strong>{shortDays[index]}</strong>
-            <span className="routine-day-plan">{id === null ? '–' : label}</span>
-            {index === today && <span className="routine-today" aria-hidden="true">Hoje</span>}
-          </button>
-        })}
-      </div>
-      <div className="routine-workout" id="routine-day-training" aria-labelledby="routine-day-title">
-        <div className="routine-workout-heading">
-          <div>
-            <p className="secondary">{weekdays[selected]}{date && <> · <time dateTime={date}>{date.slice(5).split('-').reverse().join('/')}</time></>}{selected === today && ' · Hoje'}</p>
-            <h3 id="routine-day-title">{workout?.name ?? (selectedId === null ? 'Descanso' : 'Ficha indisponível')}</h3>
-          </div>
-          {selectedId !== null && (loading ? <p role="status">Verificando sessão…</p> : !error && (
-            session?.status === 'in_progress' ? <button type="button" className="button button--primary"
-              disabled={disabled} onClick={() => onResume(session.id)}>Continuar treino</button>
-            : session?.status === 'completed' ? <div className="routine-completed">
-              <span role="status">Treino finalizado</span>
-              <button type="button" className="button button--secondary" aria-expanded={showSummary}
-                aria-controls="routine-session-summary" onClick={() => setSummary(showSummary ? null : session.id)}>
-                {showSummary ? 'Fechar resumo' : 'Ver resumo'}
-              </button>
-            </div>
-            : workout?.is_active && <button type="button" className="button button--primary"
-            disabled={disabled || startDisabled || !workout.items.length} onClick={() => onStart(workout)}>
-            Iniciar treino<span className="sr-only"> de {weekdays[selected]}</span>
-          </button>))}
-        </div>
-        <div id="routine-session-summary" hidden={!showSummary}>
-          {showSummary && <RoutineSessionSummary key={session.id} sessionId={session.id} onSessionExpired={onSessionExpired} />}
-        </div>
-        {!session && workout && <>
-          {!workout.is_active && <p className="secondary">Ficha arquivada. Reative em Fichas para iniciar.</p>}
-          {!workout.items.length && <p className="secondary">Ficha vazia. Adicione exercícios em Fichas para iniciar.</p>}
-          {workout.is_active && workout.items.length > 0 && selected !== today &&
-            <p className="secondary">Ao iniciar agora, a sessão será registrada na data real do treino.</p>}
-          {workout.items.length > 0 && <ol className="routine-exercises">{workout.items.map(item =>
-            <li key={item.id}><strong>{item.exercise.name}</strong><span className="secondary"> · {item.sets} × {item.repetitions_min}–{item.repetitions_max}</span></li>,
-          )}</ol>}
-        </>}
-      </div>
-    </>}
     {week && showArchived && <div id="archived-routines" className="archived-routines">
       <h3>Rotinas arquivadas</h3>
       {week.archived.length === 0 && <p className="secondary">Nenhuma rotina arquivada.</p>}
@@ -313,14 +263,70 @@ export default function WeeklyRoutine({
               <dd>{planned ? planned.name + (planned.is_active ? '' : ' (ficha arquivada)') : id === null ? 'Descanso' : 'Ficha indisponível'}</dd></div>
           })}
         </dl>
-        <div className="routine-management">
-          <button type="button" className="button routine-action routine-action--activate" disabled={disabled || saving} onClick={() => void manage(plan, 'activate')}><RoutineIcon action="activate" />Reativar</button>
-          <div className="routine-danger-row">
-            <button type="button" className="button routine-action routine-action--delete" disabled={disabled || saving} onClick={() => void manage(plan, 'delete')}><RoutineIcon action="delete" />Excluir</button>
-          </div>
+        <div className="routine-actions">
+          <button type="button" className="button button--secondary" disabled={disabled || saving} onClick={() => void manage(plan, 'activate')}>
+            <Icon name="restore" />Reativar
+          </button>
+          <button type="button" className="button button--secondary danger-action" disabled={disabled || saving} onClick={() => void manage(plan, 'delete')}>
+            <Icon name="delete" />Excluir
+          </button>
         </div>
       </details>)}
     </div>}
+    {routine && <>
+      <div className="routine-week" role="group" aria-label="Dias da semana">
+        {weekdays.map((day, index) => {
+          const id = routine.days[index]
+          const label = id === null ? 'Descanso' : byId.get(id)?.name ?? 'Ficha'
+          return <button key={day} type="button" className="routine-day" aria-pressed={index === selected}
+            aria-current={index === today ? 'date' : undefined} aria-controls="routine-day-training"
+            title={label} onClick={() => { setSelectedDay(index); setSummary(null) }}>
+            <strong>{shortDays[index]}</strong>{' '}
+            {week?.dates[index] && <span>{week.dates[index].slice(-2)}</span>}
+            <span className="sr-only">{day}, {label}</span>
+            <span className="day-dot" data-planned={id !== null} aria-hidden="true" />
+          </button>
+        })}
+      </div>
+      <div className="routine-workout" id="routine-day-training" aria-labelledby="routine-day-title">
+        <div className="routine-workout-heading">
+          <div>
+            <p className="routine-date">
+              {selected === today && <strong>Hoje</strong>}
+              {weekdays[selected]}{date && <> · <time dateTime={date}>{date.slice(5).split('-').reverse().join('/')}</time></>}
+            </p>
+            <h3 id="routine-day-title">{workout?.name ?? (selectedId === null ? 'Descanso' : 'Ficha indisponível')}</h3>
+            {workout && !session && <p className="secondary">{workout.items.length} {workout.items.length === 1 ? 'exercício' : 'exercícios'}</p>}
+          </div>
+          {selectedId !== null && (loading ? <p role="status">Verificando sessão…</p> : !error && (
+            session?.status === 'in_progress' ? <button type="button" className="button button--primary"
+              disabled={disabled} onClick={() => onResume(session.id)}>Continuar treino</button>
+            : session?.status === 'completed' ? <div className="routine-completed">
+              <span role="status"><Icon name="check" size={18} />Treino finalizado</span>
+              <button type="button" className="button button--primary" aria-expanded={showSummary}
+                aria-controls="routine-session-summary" onClick={() => setSummary(showSummary ? null : session.id)}>
+                {showSummary ? 'Fechar resumo' : 'Ver resumo'}
+              </button>
+            </div>
+            : workout?.is_active && <button type="button" className="button button--primary"
+            disabled={disabled || startDisabled || !workout.items.length} onClick={() => onStart(workout)}>
+            <Icon name="play" size={17} />Iniciar treino<span className="sr-only"> de {weekdays[selected]}</span>
+          </button>))}
+        </div>
+        <div id="routine-session-summary" hidden={!showSummary}>
+          {showSummary && <RoutineSessionSummary key={session.id} sessionId={session.id} onSessionExpired={onSessionExpired} />}
+        </div>
+        {!session && workout && <>
+          {!workout.is_active && <p className="secondary">Ficha arquivada. Reative em Fichas para iniciar.</p>}
+          {!workout.items.length && <p className="secondary">Ficha vazia. Adicione exercícios em Fichas para iniciar.</p>}
+          {workout.is_active && workout.items.length > 0 && selected !== today &&
+            <p className="secondary">Ao iniciar agora, a sessão será registrada na data real do treino.</p>}
+          {workout.items.length > 0 && <ol className="routine-exercises">{workout.items.map(item =>
+            <li key={item.id}><strong>{item.exercise.name}</strong><span className="secondary">{item.sets} × {item.repetitions_min}–{item.repetitions_max}</span></li>,
+          )}</ol>}
+        </>}
+      </div>
+    </>}
   </section>
 }
 

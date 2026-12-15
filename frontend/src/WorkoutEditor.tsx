@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import WorkoutExercisePicker from './WorkoutExercisePicker'
@@ -150,7 +151,7 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
           </details>
           <button type="button" className="button button--primary workout-picker-trigger" aria-haspopup="dialog" onClick={() => {
             setAdded(''); setPickerOpen(true)
-          }}><span aria-hidden="true">+</span> Adicionar exercícios</button>
+          }}><Icon name="add" /> Adicionar exercícios</button>
         </div>
         <div className="workout-editor-exercises">
           <h3>Exercícios da ficha</h3>
@@ -167,8 +168,8 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
             {!item.exercise.is_active && <p className="workout-plan-unavailable unavailable">Indisponível para novas inclusões.</p>}
             <div className="workout-plan-actions">
               <button type="button" className="button button--secondary" aria-expanded={openGoal === item.key} aria-controls={`goal-${item.key}`} onClick={() => setOpenGoal(current => current === item.key ? null : item.key)}>Ajustar meta<span className="sr-only"> de {item.exercise.name}, item {index + 1}</span></button>
-              <button type="button" className="button button--secondary" disabled={index === 0} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para cima`} onClick={() => move(index, -1)}>↑</button>
-              <button type="button" className="button button--secondary" disabled={index === items.length - 1} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para baixo`} onClick={() => move(index, 1)}>↓</button>
+              <button type="button" className="button button--secondary" disabled={index === 0} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para cima`} onClick={() => move(index, -1)}><Icon name="up" /></button>
+              <button type="button" className="button button--secondary" disabled={index === items.length - 1} aria-label={`Mover ${item.exercise.name}, item ${index + 1}, para baixo`} onClick={() => move(index, 1)}><Icon name="lower" /></button>
               <button type="button" className="button button--secondary" aria-label={`Remover ${item.exercise.name}, item ${index + 1}, da ficha`} onClick={() => { setDirty(true); setItems(current => current.filter(entry => entry.key !== item.key)) }}>Remover</button>
             </div>
             <div id={`goal-${item.key}`} hidden={openGoal !== item.key} className="prescription-fields">

@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import AuthForm from './AuthForm'
 import { AccountMenu, PasswordRecovery, Profile, Security } from './Account'
@@ -163,9 +164,9 @@ export default function App() {
   return (
     <div className={`app ${user ? 'app--signed-in' : ''}`}>
       <header className="site-header">
-        <a className="brand" href={user ? '#/meus-treinos' : '#/login'} aria-label="Iron Book">
+        <a className="brand" href={user ? '#/meus-treinos' : '#/login'}>
           <img className="brand-mark" src={brandIcon} alt="" width={40} height={40} />
-          <span className="brand-name" aria-hidden="true">
+          <span className="brand-name" role="img" aria-label="Iron Book">
             <svg className="brand-dumbbell" viewBox="0 0 10 18" fill="currentColor" aria-hidden="true" focusable="false">
               <rect x="4" y="2" width="2" height="14" rx="1" />
               <rect width="10" height="3.5" rx="1" />
@@ -177,9 +178,9 @@ export default function App() {
       </header>
 
       {user && sessionStatus === 'ready' && <nav className="area-nav" aria-label="Área autenticada">
-        <a href="#/meus-treinos" aria-current={page === 'meus-treinos' ? 'page' : undefined}>Meus treinos</a>
-        <a href="#/exercicios" aria-current={page === 'exercicios' ? 'page' : undefined}>Exercícios</a>
-        <a href="#/grupos" aria-current={page === 'grupos' ? 'page' : undefined}>Grupos</a>
+        <a href="#/meus-treinos" aria-current={page === 'meus-treinos' ? 'page' : undefined}><Icon name="dumbbell" />Meus treinos</a>
+        <a href="#/exercicios" aria-current={page === 'exercicios' ? 'page' : undefined}><Icon name="layers" />Exercícios</a>
+        <a href="#/grupos" aria-current={page === 'grupos' ? 'page' : undefined}><Icon name="people" />Grupos</a>
       </nav>}
 
       <main id="main-content">
@@ -209,10 +210,12 @@ export default function App() {
               navigate('grupos')
             }} onCancel={() => { setJoinedGroup(null); navigate('grupos') }} />}
             <section className="workouts" aria-labelledby="workouts-title" hidden={page !== 'meus-treinos'}>
-            <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
-            <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
-            <Training accountId={user.id} disabled={loggingOut} onSessionExpired={expireSession} />
-          </section>
+              <div className="training-heading">
+                <p className="greeting">{user.first_name.trim() ? <>Olá, <span>{user.first_name.trim()}</span>!</> : 'Olá!'}</p>
+                <h1 id="workouts-title" className="page-title" ref={pageTitle} tabIndex={-1}>Meus treinos</h1>
+              </div>
+              <Training accountId={user.id} disabled={loggingOut} onSessionExpired={expireSession} />
+            </section>
           </Fragment> : page !== 'esqueci-senha' && page !== 'redefinir-senha' && <>
           {inviteToken && <p className="notice notice--warning">Entre ou crie uma conta para consultar o convite. Você só entrará no grupo após confirmar.</p>}
           <AuthForm key={page} mode={page === 'cadastro' ? 'cadastro' : 'login'} initialEmail={initialEmail} inviteToken={inviteToken} onLogin={onLogin}

@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, deleteCardio, getCardio, isSessionExpired, saveCardio } from './api'
@@ -157,7 +158,7 @@ export default function CardioProgress({ active, version, onSessionExpired, ...s
     {managing ? <div className="cardio-heading">
       <h3 id={titleId}>Cardio</h3>
       <button ref={register} type="button" className="button button--primary" disabled={!data || Boolean(draft) || working}
-        onClick={() => openForm()}>Registrar cardio</button>
+        onClick={() => openForm()}><Icon name="add" />Registrar cardio</button>
     </div> : <h3 id={titleId} className="sr-only">Progresso de cardio</h3>}
     {notice && <p className="notice notice--success" role="status">{notice}</p>}
     {draft && data ? <form className="cardio-panel cardio-form" onSubmit={save} aria-busy={working}>
@@ -222,7 +223,7 @@ export default function CardioProgress({ active, version, onSessionExpired, ...s
         {ready.results.length === 0 ? <p className="empty-state">{filter ? 'Nenhum registro nesta modalidade.' : 'Nenhum cardio registrado.'}</p> :
           <ul className="cardio-history">{ready.results.map(session => <li key={session.id} className="cardio-panel">
             <div className="cardio-record-heading">
-              <h5>{session.modality_label}</h5>
+              <h5><Icon name="pulse" />{session.modality_label}</h5>
               <time dateTime={session.performed_on}>{formatDate(session.performed_on)}</time>
             </div>
             <dl className="cardio-record-metrics">
@@ -232,10 +233,10 @@ export default function CardioProgress({ active, version, onSessionExpired, ...s
             </dl>
             {managing && <div className="cardio-actions">
               <button type="button" className="button button--secondary" disabled={working || Boolean(draft)} onClick={() => openForm(session)}>
-                Editar<span className="sr-only"> {session.modality_label} de {formatDate(session.performed_on)}</span>
+                <Icon name="edit" size={17} />Editar<span className="sr-only"> {session.modality_label} de {formatDate(session.performed_on)}</span>
               </button>
               <button type="button" className="button button--secondary cardio-delete" disabled={working || Boolean(draft)} onClick={() => void remove(session)}>
-                Excluir<span className="sr-only"> {session.modality_label} de {formatDate(session.performed_on)}</span>
+                <Icon name="delete" size={17} />Excluir<span className="sr-only"> {session.modality_label} de {formatDate(session.performed_on)}</span>
               </button>
             </div>}
           </li>)}</ul>}

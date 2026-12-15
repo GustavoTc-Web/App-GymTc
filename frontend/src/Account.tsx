@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import NameEditor from './NameEditor'
@@ -30,7 +31,7 @@ export function AccountMenu({ user, busy, onLogout }: { user: User; busy: boolea
   }, [open])
   return <details ref={menu} className="account-menu" open={open} onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); trigger.current?.focus() } }}>
     <summary ref={trigger} onClick={event => { event.preventDefault(); if (!busy) setOpen(value => !value) }} aria-expanded={open} aria-disabled={busy}>
-      <Avatar user={user} /><span className="account-menu-name">{user.first_name.trim() || 'Minha conta'}</span><span aria-hidden="true">⌄</span>
+      <Avatar user={user} /><span className="account-menu-name">{user.first_name.trim() || 'Minha conta'}</span><Icon name="down" size={16} />
     </summary>
     <nav aria-label="Conta" className="account-dropdown">
       <a href="#/perfil" onClick={() => setOpen(false)}>Meu perfil</a>

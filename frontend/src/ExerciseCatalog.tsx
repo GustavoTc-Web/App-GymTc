@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import ExerciseGroups from './ExerciseGroups'
@@ -71,22 +72,22 @@ export default function ExerciseCatalog({ onSessionExpired, onSelect, selectedId
   return (
     <section className="exercise-catalog" aria-label={onSelect ? 'Catálogo de exercícios' : undefined} aria-labelledby={onSelect ? undefined : 'exercises-title'}>
       {!onSelect && <>
-        <p className="eyebrow">CATÁLOGO</p>
         <h1 id="exercises-title" className="page-title" ref={title} tabIndex={-1}>Exercícios</h1>
-        <p className="intro">Consulte os exercícios disponíveis. Escolha os critérios e toque em Buscar para aplicar.</p>
+        <p className="intro">Escolha os filtros e toque em Buscar para aplicar.</p>
       </>}
 
       <form className="exercise-filters" onSubmit={search} aria-label="Busca e filtros de exercícios">
         <div className="field exercise-search">
           <label htmlFor="exercise-search">Buscar por nome</label>
-          <input id="exercise-search" name="search" type="search" autoComplete="off" maxLength={150}
+          <Icon name="search" />
+          <input id="exercise-search" name="search" type="search" placeholder="Nome do exercício" autoComplete="off" maxLength={150}
             value={draft.search} onChange={event => setDraft({ ...draft, search: event.target.value })} />
         </div>
         <div className="field">
-          <label htmlFor="exercise-muscle-group">{onSelect ? 'Grupo muscular' : 'Grupo muscular principal'}</label>
+          <label htmlFor="exercise-muscle-group">Grupo muscular</label>
           <select id="exercise-muscle-group" name="muscle_group" value={draft.muscle_group} disabled={!metadata}
             onChange={event => setDraft({ ...draft, muscle_group: event.target.value })}>
-            <option value="">Todos os grupos</option>
+            <option value="">Todos</option>
             {metadata?.muscle_groups.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
           </select>
         </div>
@@ -94,13 +95,13 @@ export default function ExerciseCatalog({ onSessionExpired, onSelect, selectedId
           <label htmlFor="exercise-equipment">Equipamento</label>
           <select id="exercise-equipment" name="equipment" value={draft.equipment} disabled={!metadata}
             onChange={event => setDraft({ ...draft, equipment: event.target.value })}>
-            <option value="">Todos os equipamentos</option>
+            <option value="">Todos</option>
             {metadata?.equipment.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
           </select>
         </div>}
         <div className="exercise-filter-actions">
           <button type="submit" className="button button--primary" disabled={loading}>{loading ? 'Carregando…' : 'Buscar'}</button>
-          <button type="button" className="button button--secondary" disabled={!hasFilters && !hasDraft} onClick={clear}>Limpar busca e filtros</button>
+          <button type="button" className="button button--secondary" disabled={!hasFilters && !hasDraft} onClick={clear}>Limpar<span className="sr-only"> busca e filtros</span></button>
         </div>
       </form>
 
@@ -115,7 +116,7 @@ export default function ExerciseCatalog({ onSessionExpired, onSelect, selectedId
             <p>{hasFilters ? 'Nenhum exercício corresponde à busca e aos filtros. Tente outros critérios ou limpe os filtros.' : 'Ainda não há exercícios ativos disponíveis.'}</p>
           </div>
           : <>
-            <p className="secondary" role="status">{exercises.length} {exercises.length === 1 ? 'exercício encontrado' : 'exercícios encontrados'}</p>
+            <p className="result-count" role="status"><strong>{exercises.length}</strong> {exercises.length === 1 ? 'exercício encontrado' : 'exercícios encontrados'}</p>
             {metadata && <ExerciseGroups key={JSON.stringify([filters, attempt])} exercises={exercises} metadata={metadata}
               filtered={hasFilters} onSelect={onSelect} selectedIds={selectedIds} selectionDisabled={selectionDisabled} onSessionExpired={onSessionExpired} />}
           </>}

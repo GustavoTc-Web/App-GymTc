@@ -99,4 +99,23 @@ const editor = await readFile(resolve(root, 'src/WorkoutEditor.tsx'), 'utf8')
 assert(editor.includes('beforeunload') && editor.includes('Descartar as alterações'))
 const training = await readFile(resolve(root, 'src/Training.tsx'), 'utf8')
 assert(training.includes('hidden={!running}') && training.includes('hidden={area'))
-console.log('PASS: fichas sem histórico empilhado, áreas de progresso, paginação, DELETE/CSRF e guardas de preservação de rascunhos. Sem teste de interação/layout.')
+
+// O gráfico não mistura sessões, unidades ou exercícios sem vínculo.
+const { default: LoadChart } = await import(await compile('LoadChart'))
+const chart = records => renderToStaticMarkup(createElement(LoadChart, { records }))
+const latest = { id: 2, session_id: 2, source_exercise_id: 7, ended_at: '2026-12-10T18:00:00Z',
+  equipment: 'dumbbell', sets: [{ load_kg: '12.500' }, { load_kg: '15.000' }] }
+const earlier = { ...latest, id: 1, session_id: 1, ended_at: '2026-12-01T18:00:00Z', sets: [{ load_kg: '0.000' }] }
+const records = [latest, earlier]
+const trend = chart(records)
+assert(trend.includes('01/12, 0 kg por halter. 10/12, 12,5 kg por halter'))
+assert.equal(records[0], latest)
+const steady = chart([latest, { ...earlier, sets: latest.sets }])
+assert(steady.includes('points="0,50 100,50"'))
+assert.equal(chart([]), '')
+assert.equal(chart([latest]), '')
+for (const incompatible of [{ session_id: 2 }, { source_exercise_id: null }, { source_exercise_id: 3 }, { equipment: 'barbell' }, { sets: [] }]) {
+  assert.equal(chart([latest, { ...earlier, ...incompatible }]), '')
+}
+
+console.log('PASS: fichas sem histórico empilhado, gráfico de carga, áreas de progresso, paginação, DELETE/CSRF e guardas de preservação de rascunhos. Sem teste de interação/layout.')

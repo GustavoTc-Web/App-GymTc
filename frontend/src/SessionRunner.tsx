@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { DemonstrationButton } from './Demonstrations'
 import { useLastPerformances } from './LastPerformance'
 import { useEffect, useRef, useState } from 'react'
@@ -186,7 +187,7 @@ export default function SessionRunner({ accountId, session, disabled, onBack, on
 
   const byId = new Map(drafts.map(set => [set.id, set]))
   return <section className="session-runner" aria-labelledby="current-training">
-    <button type="button" className="text-button session-back" onClick={onBack}><span aria-hidden="true">‹</span> Voltar às fichas</button>
+    <button type="button" className="text-button session-back" onClick={onBack}><Icon name="back" size={17} /> Voltar às fichas</button>
     <p className="eyebrow">TREINO EM ANDAMENTO</p>
     <h2 id="current-training">{session.workout_name}</h2>
     <p className="secondary">Início: {sessionDate(session.started_at)} · {drafts.filter(set => set.completed).length}/{drafts.length} séries marcadas</p>
@@ -235,7 +236,7 @@ export default function SessionRunner({ accountId, session, disabled, onBack, on
                     ? `${Number(last.load_kg).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg × ${last.repetitions}` : '—'}</span>
                   <input type="text" inputMode="decimal" aria-label={`Carga em ${unit}, ${label}`} value={draft.load} onChange={event => change(set.id, { load: event.target.value })} />
                   <input type="number" inputMode="numeric" min="1" step="1" aria-label={`Repetições, ${label}`} value={draft.repetitions} onChange={event => change(set.id, { repetitions: event.target.value })} />
-                  <button type="button" className="quick-done" aria-pressed={draft.completed} aria-label={`Concluir ${label}`} onClick={() => change(set.id, { completed: !draft.completed })}>✓</button>
+                  <button type="button" className="quick-done" aria-pressed={draft.completed} aria-label={`Concluir ${label}`} onClick={() => change(set.id, { completed: !draft.completed })}><Icon name="check" /></button>
                 </div>
               })}
             </div>

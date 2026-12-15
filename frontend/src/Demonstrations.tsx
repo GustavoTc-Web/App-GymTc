@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -30,7 +31,7 @@ export function DemonstrationButton({ exercise, onSessionExpired }: {
         event.preventDefault()
         event.stopPropagation()
         if (exercise?.has_demonstration) open({ exercise, trigger: event.currentTarget, onSessionExpired })
-      }}>Ver execução</button>
+      }}><Icon name="play" size={16} />Ver execução</button>
     {!available && <span id={unavailableId} className="demonstration-unavailable">Demonstração ainda não cadastrada</span>}
   </span>
 }
