@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { acceptInvitation, ApiError, closeGroup, createGroup, createGroupInvite, editGroup, getGroup, getGroupActivity, getGroupInvites, getGroupRanking, getGroups, isSessionExpired, leaveGroup, previewInvitation, publishGroupCheckIn, removeGroupMember, removeGroupPhoto, removeGroupShare, revokeGroupInvite, updateGroupPhoto } from './api'
@@ -93,17 +94,25 @@ export default function Groups({ onSessionExpired, initialId, demo, onInvite }: 
 
   return <section aria-labelledby="groups-title" className="groups-page">
     <div className="groups-toolbar"><h1 id="groups-title" className="page-title" ref={title} tabIndex={-1}>Grupos</h1>{!demo && <div className="groups-toolbar-actions">
-      <button type="button" className="button button--primary" onClick={() => { setCreating(true); setError(''); setNotice('') }}>Criar grupo</button>
-      {onInvite && <button type="button" className="button button--secondary" onClick={() => setEntering(true)}>Entrar com convite</button>}
+      <button type="button" className="button button--primary" onClick={() => { setCreating(true); setError(''); setNotice('') }}><Icon name="add" />Criar grupo</button>
+      {onInvite && <button type="button" className="button button--secondary" onClick={() => setEntering(true)}><Icon name="invite" />Entrar com convite</button>}
     </div>}</div>
     {notice && <p role="status" className="notice notice--success">{notice}</p>}
     {error && <div role="alert"><p className="notice notice--error">{error}</p><button type="button" className="button button--secondary" onClick={() => setVersion(value => value + 1)}>Tentar novamente</button></div>}
     {loading ? <p role="status">Carregando grupos…</p> : !error && (groups.length === 0 ? <p className="empty-state">Você ainda não participa de grupos. Crie um ou aceite um convite recebido.</p> : <ul className="group-directory">{groups.map(group => <li key={group.id}>
-      <button type="button" className="group-entry" aria-label={`Abrir grupo ${group.name}`} onClick={() => { setSelected(group.id); setNotice('') }}>
+      <div className="group-entry">
         <GroupAvatar name={group.name} photo={group.photo_url} color={group.name.length} />
-        <span className="group-entry-content"><strong>{group.name}</strong>{group.description && <span>{group.description}</span>}{group.is_responsible && <small>Responsável</small>}</span>
-        <span className="group-entry-arrow" aria-hidden="true">›</span>
-      </button>
+        <div className="group-entry-content">
+          <strong>{group.name}</strong>
+          <button type="button" aria-label={`Abrir grupo ${group.name}`} aria-describedby={`group-info-${group.id}`}
+            onClick={() => { setSelected(group.id); setNotice('') }} />
+          <div id={`group-info-${group.id}`}>
+            {group.description && <span>{group.description}</span>}
+            <small><Icon name={group.is_responsible ? 'shield' : 'user'} size={15} />{group.is_responsible ? 'Responsável' : 'Membro'}</small>
+          </div>
+        </div>
+        <Icon name="next" />
+      </div>
     </li>)}</ul>)}
   </section>
 }
@@ -241,11 +250,11 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
 
   return <section className="groups-page group-detail group-hub" aria-labelledby="group-detail-title" aria-busy={unavailable}>
     {inSettings ? <header className="group-settings-heading">
-      <button type="button" className="text-button" disabled={busy} onClick={() => selectTab('activities')}><span aria-hidden="true">‹</span> Voltar ao grupo</button>
+      <button type="button" className="text-button" disabled={busy} onClick={() => selectTab('activities')}><Icon name="back" size={17} /> Voltar ao grupo</button>
       <h1 id="group-detail-title" ref={title} tabIndex={-1} className="page-title">Configurações</h1>
     </header> : <>
     <div className="group-hub-top">
-      <button type="button" className="text-button" disabled={busy || composing} onClick={() => onBack()}><span aria-hidden="true">‹</span> Voltar aos grupos</button>
+      <button type="button" className="text-button" disabled={busy || composing} onClick={() => onBack()}><Icon name="back" size={17} /> Voltar aos grupos</button>
       {group && !demo && <button type="button" className="text-button" disabled={busy || composing} onClick={() => selectTab('settings')}>Configurações</button>}
     </div>
     <header className="group-hub-header">
@@ -256,7 +265,7 @@ function GroupDetails({ id, demo, initialNotice, onSessionExpired, onBack }: Pro
           {group && <p className="group-hub-count">{group.members.length} {group.members.length === 1 ? 'membro' : 'membros'}</p>}
         </div>
       </div>
-      {group && !composing && <button ref={checkInButton} type="button" className="button button--primary group-checkin-trigger" disabled={unavailable} onClick={() => { selectTab('activities'); setComposing(true) }}><span aria-hidden="true">＋</span> Fazer check-in</button>}
+      {group && !composing && <button ref={checkInButton} type="button" className="button button--primary group-checkin-trigger" disabled={unavailable} onClick={() => { selectTab('activities'); setComposing(true) }}><Icon name="add" /> Fazer check-in</button>}
     </header>
     {group && !composing && <nav className="group-hub-tabs" aria-label="Áreas do grupo">{([['activities', 'Feed'], ['ranking', 'Classificação'], ['members', 'Membros']] as const).map(([value, label]) => <button key={value} type="button" className="button" disabled={busy} aria-pressed={tab === value} onClick={() => selectTab(value)}>{label}</button>)}</nav>}
     </>}

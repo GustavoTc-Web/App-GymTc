@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -119,10 +120,10 @@ function Editor({ file, savedPhoto, trigger, onSave, onCancel, onSessionExpired 
         <label htmlFor={`${titleId}-zoom`}>Zoom: {zoom.toFixed(1)}×</label>
         <input id={`${titleId}-zoom`} type="range" min={1} max={4} step={0.1} value={zoom} onChange={event => changeZoom(Number(event.target.value))} />
         <div className="photo-position-controls" role="group" aria-label="Mover área do recorte">
-          <button type="button" className="button button--secondary" onClick={() => move(-Math.max(1, Math.round(crop.size / 20)), 0)} aria-label="Mover recorte para a esquerda">←</button>
-          <button type="button" className="button button--secondary" onClick={() => move(0, -Math.max(1, Math.round(crop.size / 20)))} aria-label="Mover recorte para cima">↑</button>
-          <button type="button" className="button button--secondary" onClick={() => move(0, Math.max(1, Math.round(crop.size / 20)))} aria-label="Mover recorte para baixo">↓</button>
-          <button type="button" className="button button--secondary" onClick={() => move(Math.max(1, Math.round(crop.size / 20)), 0)} aria-label="Mover recorte para a direita">→</button>
+          <button type="button" className="button button--secondary" onClick={() => move(-Math.max(1, Math.round(crop.size / 20)), 0)} aria-label="Mover recorte para a esquerda"><Icon name="left" /></button>
+          <button type="button" className="button button--secondary" onClick={() => move(0, -Math.max(1, Math.round(crop.size / 20)))} aria-label="Mover recorte para cima"><Icon name="up" /></button>
+          <button type="button" className="button button--secondary" onClick={() => move(0, Math.max(1, Math.round(crop.size / 20)))} aria-label="Mover recorte para baixo"><Icon name="lower" /></button>
+          <button type="button" className="button button--secondary" onClick={() => move(Math.max(1, Math.round(crop.size / 20)), 0)} aria-label="Mover recorte para a direita"><Icon name="right" /></button>
           <button type="button" className="button button--secondary" onClick={center}>Centralizar</button>
         </div>
       </fieldset>

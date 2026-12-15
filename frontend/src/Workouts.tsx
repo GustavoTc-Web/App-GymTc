@@ -1,3 +1,5 @@
+import ActionMenu from './ActionMenu'
+import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import WeeklyRoutine from './WeeklyRoutine'
 import WorkoutEditor from './WorkoutEditor'
@@ -59,7 +61,7 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
         const result = await setWorkoutActive(workout.id, !workout.is_active)
         if (mounted.current) {
           setDetail(current => current?.id === result.id ? result : current)
-          setSuccess(result.is_active ? 'Ficha reativada.' : 'Ficha arquivada. Ela permanece disponível em Arquivados.')
+          setSuccess(result.is_active ? 'Ficha reativada.' : 'Ficha arquivada. Ela permanece disponível em Arquivadas.')
           setAttempt(value => value + 1)
         }
       }
@@ -85,11 +87,18 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
     return <div className="workout-actions">
       {workout.is_active && <button type="button" className="button button--primary" disabled={busy || startDisabled || workout.items.length === 0} onClick={() => void action(workout, 'start')}>Iniciar treino<span className="sr-only"> {workout.name}</span></button>}
       <button type="button" className="button button--secondary" disabled={busy} onClick={() => void action(workout, expanded ? 'edit' : 'open')}>{expanded ? 'Editar ficha' : 'Abrir ficha'}<span className="sr-only"> {workout.name}</span></button>
-      <details className="workout-more"><summary>Mais ações<span className="sr-only"> de {workout.name}</span></summary>
-        <button type="button" className="button button--secondary" disabled={busy} onClick={() => void action(workout, 'status')}>{workout.is_active ? 'Arquivar' : 'Reativar'}</button>
-        <p className="secondary">Arquivar mantém a ficha para reativar depois.</p>
-        <button type="button" className="button button--secondary workout-delete" disabled={busy} onClick={() => void action(workout, 'delete')}>Excluir ficha</button>
-      </details>
+      <ActionMenu label={`Mais ações de ${workout.name}`}>
+        {!expanded && <button type="button" disabled={busy} onClick={() => void action(workout, 'edit')}>
+          <Icon name="edit" />Editar ficha
+        </button>}
+        <button type="button" disabled={busy} onClick={() => void action(workout, 'status')}>
+          <Icon name={workout.is_active ? 'archive' : 'restore'} />{workout.is_active ? 'Arquivar ficha' : 'Reativar ficha'}
+        </button>
+        {workout.is_active && <p className="secondary">Arquivar mantém a ficha para reativar depois.</p>}
+        <button type="button" className="danger-action" disabled={busy} onClick={() => void action(workout, 'delete')}>
+          <Icon name="delete" />Excluir ficha
+        </button>
+      </ActionMenu>
     </div>
   }
 
@@ -99,7 +108,7 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
   if (detail !== null) return <section className="workout-detail">
     <button type="button" className="button button--secondary" disabled={busy} onClick={() => setDetail(null)}>Voltar às fichas</button>
     <h2 ref={title} className="page-title" tabIndex={-1}>{detail.name}</h2>
-    <p className="secondary">{detail.is_active ? 'Ativa' : 'Arquivada'} · {detail.items.length} exercício(s)</p>
+    <p className="secondary">{detail.is_active ? 'Ativa' : 'Arquivada'} · {detail.items.length} {detail.items.length === 1 ? 'exercício' : 'exercícios'}</p>
     {detail.description && <p className="workout-description">{detail.description}</p>}
     {feedback}
     {detail.items.length === 0 ? <p>Ficha vazia. Use Editar ficha para adicionar exercícios.</p> : <ol className="workout-summary">{detail.items.map(item => <li key={item.id}><strong>{item.exercise.name}</strong> — {item.sets} séries de {item.repetitions_min}–{item.repetitions_max} repetições<span className="secondary">{item.exercise.muscle_group_label} · {item.exercise.equipment_label}</span>{!item.exercise.is_active && <span className="unavailable">Indisponível para novas inclusões</span>}</li>)}</ol>}
@@ -108,17 +117,34 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
 
   return <>
     {feedback}
-    <WeeklyRoutine workouts={workouts} workoutsLoading={loading} disabled={busy}
-      startDisabled={startDisabled || loading} onStart={workout => void action(workout, 'start')}
-      sessionVersion={sessionVersion} onResume={onResume}
-      onSessionExpired={onSessionExpired} onEditingChange={setRoutineEditing}
-      onWorkoutCreated={workout => setWorkouts(current => [...current, workout].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')))} />
-    <section className="workout-manager" aria-labelledby="plans-title" hidden={routineEditing}>
-      <div className="plans-toolbar"><h2 id="plans-title" className="page-title" ref={title} tabIndex={-1}>Fichas</h2>
-        <div className="field"><label htmlFor="workout-status">Consultar fichas</label><select id="workout-status" value={status} disabled={busy} onChange={event => { setStatus(event.target.value as 'active' | 'archived'); setSuccess('') }}><option value="active">Ativos</option><option value="archived">Arquivados</option></select></div>
-        <button type="button" className="button button--primary" disabled={busy} onClick={() => { setEditor('new'); setSuccess('') }}>Criar treino</button>
-      </div>
-      <div aria-busy={loading}>{loading ? <p role="status">Carregando fichas…</p> : visibleWorkouts.length === 0 ? !error && <p className="empty-state">{status === 'active' ? 'Nenhuma ficha ativa. Crie uma ou consulte Arquivados.' : 'Nenhuma ficha arquivada.'}</p> : <ul className="workout-list">{visibleWorkouts.map(workout => <li className="workout-card workout-card--compact" key={workout.id}><h3>{workout.name}</h3><p className="secondary">{workout.is_active ? 'Ativa' : 'Arquivada'} · {workout.items.length} exercício(s)</p>{actions(workout)}</li>)}</ul>}</div>
-    </section>
+    <div className={routineEditing ? undefined : 'plans-layout'}>
+      <WeeklyRoutine workouts={workouts} workoutsLoading={loading} disabled={busy}
+        startDisabled={startDisabled || loading} onStart={workout => void action(workout, 'start')}
+        sessionVersion={sessionVersion} onResume={onResume}
+        onSessionExpired={onSessionExpired} onEditingChange={setRoutineEditing}
+        onWorkoutCreated={workout => setWorkouts(current => [...current, workout].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')))} />
+      <section className="workout-manager" aria-labelledby="plans-title" hidden={routineEditing}>
+        <div className="plans-toolbar"><h2 id="plans-title" className="page-title" ref={title} tabIndex={-1}>Fichas</h2>
+          <div className="field"><label className="sr-only" htmlFor="workout-status">Consultar fichas</label><select id="workout-status" value={status} disabled={busy} onChange={event => { setStatus(event.target.value as 'active' | 'archived'); setSuccess('') }}><option value="active">Ativas</option><option value="archived">Arquivadas</option></select></div>
+          <button type="button" className="button button--primary" disabled={busy} onClick={() => { setEditor('new'); setSuccess('') }}><Icon name="add" size={18} />Criar treino</button>
+        </div>
+        <div aria-busy={loading}>
+          {loading ? <p role="status">Carregando fichas…</p> : visibleWorkouts.length === 0 ? !error &&
+            <p className="empty-state">{status === 'active' ? 'Nenhuma ficha ativa. Crie uma ou consulte Arquivadas.' : 'Nenhuma ficha arquivada.'}</p> :
+            <ul className="workout-list">{visibleWorkouts.map(workout =>
+              <li className="workout-card" key={workout.id}>
+                <div className="workout-identity">
+                  <Icon name="dumbbell" size={24} />
+                  <div>
+                    <h3>{workout.name}</h3>
+                    <p className="secondary">{workout.is_active ? 'Ativa' : 'Arquivada'} · {workout.items.length} {workout.items.length === 1 ? 'exercício' : 'exercícios'}</p>
+                  </div>
+                </div>
+                {actions(workout)}
+              </li>
+            )}</ul>}
+        </div>
+      </section>
+    </div>
   </>
 }

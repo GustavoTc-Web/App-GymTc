@@ -1,3 +1,5 @@
+import Icon from './Icon'
+import ActionMenu from './ActionMenu'
 import { useState } from 'react'
 import type { ActivityPage } from './api'
 
@@ -32,23 +34,15 @@ export default function GroupFeed({ activity, page, busy, onPage, onRemove }: {
             <div className="group-post-author"><strong>{item.display_name}</strong>
               {published && <time dateTime={published}>{groupTime(published)}</time>}
             </div>
-            {item.is_own && <details className="group-post-menu" onKeyDown={event => {
-              if (event.key === 'Escape') {
-                event.currentTarget.open = false
-                event.currentTarget.querySelector('summary')?.focus()
-              }
-            }}>
-              <summary aria-label={`Ações da publicação de ${item.display_name}`}>···</summary>
-              <div><button type="button" disabled={busy} onClick={event => {
-                const menu = event.currentTarget.closest('details')
-                if (menu) { menu.open = false; menu.querySelector('summary')?.focus() }
-                onRemove(item.id)
-              }}>Remover publicação</button></div>
-            </details>}
+            {item.is_own && <ActionMenu label={`Ações da publicação de ${item.display_name}`}>
+              <button type="button" className="danger-action" disabled={busy} onClick={() => onRemove(item.id)}>
+                <Icon name="delete" />Remover publicação
+              </button>
+            </ActionMenu>}
           </header>
           {item.caption && <p className="group-post-caption">{item.caption}</p>}
           {item.photo_url && <img className="group-post-photo" src={item.photo_url} alt={`Foto do check-in de ${item.display_name}`} loading="lazy" />}
-          {linked && <p className="group-post-workout"><span aria-hidden="true">✓</span> Treino concluído</p>}
+          {linked && <p className="group-post-workout"><Icon name="check" size={16} /> Treino concluído</p>}
         </article></li>
       })}</ul>
       {(activity.previous || activity.next) && <div className="group-actions group-feed-pages" aria-label="Paginação das publicações">

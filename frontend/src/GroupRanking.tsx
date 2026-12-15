@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useState } from 'react'
 import { GroupAvatar } from './GroupFeed'
 import type { GroupPreview, RankingRow } from './groupTypes'
@@ -36,8 +37,8 @@ export default function GroupRanking({ groupId, load, version, describeError }: 
     <div className="group-ranking-heading">
       <div><h2 id="ranking-title">Classificação mensal</h2><p className="group-ranking-month" aria-live="polite">{label}</p></div>
       <div className="group-ranking-controls">
-        <button type="button" className="button button--secondary" aria-label="Mês anterior" onClick={() => setMonth(current => shiftMonth(current, -1))}>‹</button>
-        <button type="button" className="button button--secondary" aria-label="Próximo mês" disabled={month >= monthKey()} onClick={() => setMonth(current => shiftMonth(current, 1))}>›</button>
+        <button type="button" className="button button--secondary" aria-label="Mês anterior" onClick={() => setMonth(current => shiftMonth(current, -1))}><Icon name="back" /></button>
+        <button type="button" className="button button--secondary" aria-label="Próximo mês" disabled={month >= monthKey()} onClick={() => setMonth(current => shiftMonth(current, 1))}><Icon name="next" /></button>
       </div>
     </div>
       <p className="group-ranking-rule">Um check-in por pessoa, por dia de treino neste grupo.</p>
