@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
@@ -72,13 +73,17 @@ class LoginView(APIView):
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = authenticate(request=request, **serializer.validated_data)
+        credentials = serializer.validated_data.copy()
+        remember = credentials.pop("remember_me")
+        user = authenticate(request=request, **credentials)
         if user is None:
             return Response(
                 {"detail": "E-mail ou senha inválidos.", "code": "invalid_credentials"},
                 status=401,
             )
         login(request, user)
+        # Também redefine a duração se a mesma conta entrar novamente sem marcar.
+        request.session.set_expiry(settings.REMEMBER_SESSION_AGE if remember else None)
         return Response({"user": UserSerializer(user).data})
 
 

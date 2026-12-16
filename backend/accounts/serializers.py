@@ -69,6 +69,7 @@ class UpdateNameSerializer(serializers.Serializer):
 
 
 class LoginSerializer(serializers.Serializer):
+    remember_me = serializers.BooleanField(default=False)
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=4096)
 

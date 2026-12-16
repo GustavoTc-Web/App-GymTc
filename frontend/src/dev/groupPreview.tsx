@@ -1,3 +1,5 @@
+import { ConfirmationProvider } from '../Confirmation'
+import '../confirmation.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ApiError } from '../api'
@@ -113,7 +115,7 @@ if (import.meta.env.DEV) {
           <span className="brand"><span className="brand-mark" aria-hidden="true">IB</span><span>Iron <span className="brand-accent">Book</span></span></span>
           <span className="group-demo-label">Prévia local</span>
         </header>
-        <main><Groups initialId={null} demo={demo} onSessionExpired={() => undefined} /></main>
+        <main><ConfirmationProvider><Groups initialId={null} demo={demo} onSessionExpired={() => undefined} /></ConfirmationProvider></main>
       </div>
     </StrictMode>,
   )

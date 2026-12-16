@@ -4,4 +4,9 @@
     <string name="title_activity_main">Iron Book</string>
     <string name="package_name">app.ironbook.mobile</string>
     <string name="custom_url_scheme">app.ironbook.mobile</string>
+    <string name="connecting">Conectando ao Iron Book…</string>
+    <string name="starting">O servidor pode estar iniciando. Aguarde um instante…</string>
+    <string name="connection_failed">Não foi possível conectar. Confira a internet e tente novamente.</string>
+    <string name="server_unavailable">Servidor indisponível ou iniciando. Tente novamente em instantes.</string>
+    <string name="retry">Tentar novamente</string>
 </resources>

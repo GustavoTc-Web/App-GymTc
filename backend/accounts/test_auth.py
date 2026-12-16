@@ -133,6 +133,35 @@ class AuthAPITests(TestCase):
         self.assertEqual(inactive.status_code, 401)
         self.assertEqual(inactive.json(), known.json())
 
+    def test_remember_session_renews_on_authenticated_activity_only(self):
+        self.create_user()
+        with patch("accounts.middleware.time", return_value=10000):
+            response = self.login(remember_me=True)
+        cookie = response.cookies["sessionid"]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["max-age"], 30 * 86400)
+        session = Session.objects.get(pk=cookie.value)
+        self.assertEqual(session.get_decoded()["renewed_at"], 10000)
+        with patch("accounts.middleware.time", return_value=10060):
+            self.assertNotIn("sessionid", self.client.get(reverse("accounts:me")).cookies)
+        with patch("accounts.middleware.time", return_value=14000):
+            self.assertNotIn("sessionid", self.client.get(reverse("accounts:csrf")).cookies)
+            renewal = self.client.get(reverse("accounts:me"))
+        self.assertEqual(renewal.cookies["sessionid"]["max-age"], 30 * 86400)
+        session.refresh_from_db()
+        self.assertEqual(session.get_decoded()["renewed_at"], 14000)
+        self.assertEqual(self.post("logout").status_code, 200)
+        self.assertFalse(Session.objects.filter(pk=cookie.value).exists())
+
+    def test_unchecking_remember_restores_normal_duration(self):
+        self.create_user()
+        self.login(remember_me=True)
+        for options in ({"remember_me": False}, {}):
+            response = self.login(**options)
+            self.assertEqual(response.cookies["sessionid"]["max-age"], 8 * 3600)
+            self.assertNotIn("sessionid", self.client.get(reverse("accounts:me")).cookies)
+        self.assertEqual(self.login(remember_me="maybe").status_code, 400)
+
     def test_me_requires_authentication_and_only_returns_basic_fields(self):
         response = self.client.get(reverse("accounts:me"))
         self.assertEqual(response.status_code, 403)

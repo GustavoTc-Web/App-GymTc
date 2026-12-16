@@ -1,3 +1,4 @@
+import { useConfirm } from './Confirmation'
 import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -126,8 +127,13 @@ export default function WorkoutEditor({ workout, disabled, onSaved, onCancel, on
     }
   }
 
+  const confirm = useConfirm()
   function cancel() {
-    if (!dirty || window.confirm('Descartar as alterações deste formulário e voltar à ficha?')) onCancel()
+    if (!dirty) return onCancel()
+    confirm({
+      title: 'Descartar as alterações?', cancel: 'Continuar editando', accept: 'Descartar alterações', destructive: true,
+      description: 'As mudanças desta ficha que ainda não foram salvas serão perdidas.', run: onCancel,
+    })
   }
 
   return <section aria-labelledby="workout-editor-title" className="workout-editor">

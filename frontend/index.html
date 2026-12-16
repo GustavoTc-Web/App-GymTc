@@ -2,14 +2,19 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0B1220" />
     <meta name="description" content="Iron Book, seu espaço para acompanhar a evolução nos treinos." />
     <link rel="icon" type="image/png" sizes="192x192" href="/src/assets/iron-book-icon.png" />
     <title>Iron Book · Entrar</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" style="min-height:100svh;display:grid;place-content:center;justify-items:center;gap:16px;background:#0b1220;color:#b1bed0;font:16px system-ui">
+        <img src="/src/assets/iron-book-icon.png" width="56" height="56" alt="" />
+        Conectando ao Iron Book…
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

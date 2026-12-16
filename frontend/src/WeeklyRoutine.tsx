@@ -1,3 +1,4 @@
+import { useConfirm } from './Confirmation'
 import ActionMenu from './ActionMenu'
 import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
@@ -97,10 +98,23 @@ export default function WeeklyRoutine({
     setDraft(current => current && { ...current, days: current.days.map((id, index) => index === day ? workoutId : id) })
   }
 
-  async function manage(plan: StoredRoutine, action: 'archive' | 'activate' | 'delete') {
+  const confirm = useConfirm()
+  function manage(plan: StoredRoutine, action: 'archive' | 'activate' | 'delete') {
     if (disabled || pending.current) return
-    if (action === 'delete' && !window.confirm(`Excluir “${plan.name}”? As fichas, os treinos realizados e o progresso serão preservados.`)) return
-    if (action === 'activate' && routine && !window.confirm(`Reativar “${plan.name}”? A rotina ativa “${routine.name}” será arquivada.`)) return
+    const run = () => updatePlan(plan, action)
+    if (action === 'delete') return confirm({
+      title: 'Excluir rotina?', cancel: 'Manter rotina', accept: 'Excluir rotina', destructive: true,
+      description: 'A programação de “' + plan.name + '” será excluída em definitivo. Suas fichas, sessões e progresso serão preservados.', run,
+    })
+    if (action === 'activate' && routine) return confirm({
+      title: 'Reativar rotina?', cancel: 'Manter atual', accept: 'Reativar rotina',
+      description: '“' + plan.name + '” passará a ser a rotina ativa. “' + routine.name + '” será arquivada e poderá ser reativada.', run,
+    })
+    return run()
+  }
+
+  async function updatePlan(plan: StoredRoutine, action: 'archive' | 'activate' | 'delete') {
+    if (disabled || pending.current) return
     pending.current = true
     setSaving(true)
     setError('')
@@ -116,6 +130,7 @@ export default function WeeklyRoutine({
     } catch (failure) {
       if (!mounted.current) return
       if (isSessionExpired(failure)) onSessionExpired()
+      else if (action === 'delete' || (action === 'activate' && routine)) throw failure
       else setError(failure instanceof ApiError ? failure.message : 'Não foi possível atualizar a rotina. Tente novamente.')
     } finally {
       pending.current = false

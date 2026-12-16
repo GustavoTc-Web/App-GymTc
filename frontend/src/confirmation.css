@@ -1,0 +1,20 @@
+.confirmation {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: clamp(20px, 5vw, 28px);
+  width: min(456px, calc(100% - 32px));
+  box-shadow: var(--shadow-float);
+}
+.confirmation::backdrop { background: var(--color-backdrop); backdrop-filter: blur(4px); }
+body:has(.confirmation[open]) { overflow: hidden; }
+.confirm-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--color-accent); background: var(--color-selected); }
+.confirm-icon.danger { color: var(--color-error); background: var(--color-error-background); }
+.confirmation h2 { margin: 18px 0 8px; }
+#confirm-description { color: var(--color-text-secondary); margin: 0; font-size: 15px; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.confirm-actions button { flex: 1 0 auto; min-height: 46px; max-width: 100%; }
+.confirm-destructive:enabled { background: #c72d49; color: white; }
+.confirm-destructive:hover:enabled { background: #a3203a; }
+@media (max-width: 480px) { .confirm-actions { flex-direction: column; } }

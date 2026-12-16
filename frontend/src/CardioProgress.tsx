@@ -1,3 +1,4 @@
+import { useConfirm } from './Confirmation'
 import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -133,8 +134,16 @@ export default function CardioProgress({ active, version, onSessionExpired, ...s
     }
   }
 
-  async function remove(session: CardioSession) {
-    if (screen.mode !== 'manage' || pending.current || !window.confirm(`Excluir ${session.modality_label.toLowerCase()} de ${formatDate(session.performed_on)}?`)) return
+  const confirm = useConfirm()
+  function remove(session: CardioSession) {
+    confirm({
+      title: 'Excluir registro de cardio?', cancel: 'Manter registro', accept: 'Excluir registro', destructive: true,
+      description: session.modality_label + ' de ' + formatDate(session.performed_on) + ' sairá do histórico e dos totais da semana.',
+      run: () => removeRecord(session),
+    })
+  }
+  async function removeRecord(session: CardioSession) {
+    if (screen.mode !== 'manage' || pending.current) return
     pending.current = true
     setWorking(true)
     setWriteError('')
@@ -145,7 +154,8 @@ export default function CardioProgress({ active, version, onSessionExpired, ...s
       setPage(current => data?.results.length === 1 ? Math.max(1, current - 1) : current)
       screen.onChanged()
     } catch (failure) {
-      showWriteError(failure)
+      if (isSessionExpired(failure)) onSessionExpired()
+      else throw failure
     } finally {
       pending.current = false
       setWorking(false)

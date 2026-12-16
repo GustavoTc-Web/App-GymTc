@@ -1,5 +1,10 @@
 // A mesma grade e espessura em todos os controles. O nome acessível fica no controle.
 const paths = {
+  mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  eyeOff: 'M3 3l18 18M9 5.5C16 3 22 12 22 12l-2.5 3.5M5 8l-3 4s5 9 14 6M10 10a3 3 0 0 0 4 4',
+  warning: 'M12 3 2 21h20L12 3zm0 6v5m0 3v.1',
   dumbbell: 'M2 12h2m0-3v6m3-9v12m0-6h10m0-6v12m3-9v6m0-3h2',
   layers: 'm12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
   people: 'M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M16 3a4 4 0 0 1 0 8m2 4a4 4 0 0 1 4 4v2',
