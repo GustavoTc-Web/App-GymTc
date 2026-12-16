@@ -1,3 +1,5 @@
+import { ConfirmationProvider } from './Confirmation'
+import './confirmation.css'
 import Icon from './Icon'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import AuthForm from './AuthForm'
@@ -8,9 +10,10 @@ import Groups, { Invitation } from './Groups'
 import { ApiError, getMe, isSessionExpired, postAuth } from './api'
 import type { User } from './api'
 import { inviteHref, readInviteHash } from './inviteLink'
-import brandIcon from './assets/iron-book-icon.png'
+import { About, Brand } from './Brand'
+import './access.css'
 
-type Page = 'login' | 'cadastro' | 'meus-treinos' | 'exercicios' | 'grupos' | 'convite' | 'perfil' | 'seguranca' | 'esqueci-senha' | 'redefinir-senha'
+type Page = 'sobre' | 'login' | 'cadastro' | 'meus-treinos' | 'exercicios' | 'grupos' | 'convite' | 'perfil' | 'seguranca' | 'esqueci-senha' | 'redefinir-senha'
 type Notice = { kind: 'success' | 'warning'; text: string }
 
 function currentPage(): Page {
@@ -20,6 +23,7 @@ function currentPage(): Page {
   if (window.location.hash === '#/login') return 'login'
   if (window.location.hash === '#/exercicios') return 'exercicios'
   if (window.location.hash === '#/grupos') return 'grupos'
+  if (window.location.hash === '#/sobre') return 'sobre'
   if (window.location.hash === '#/perfil') return 'perfil'
   if (window.location.hash === '#/seguranca') return 'seguranca'
   if (window.location.hash === '#/esqueci-senha') return 'esqueci-senha'
@@ -37,6 +41,8 @@ export default function App() {
   const [sessionStatus, setSessionStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [initialEmail, setInitialEmail] = useState('')
+  const [connectionError, setConnectionError] = useState('')
+  const [slow, setSlow] = useState(false)
   const [sessionWarning, setSessionWarning] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
@@ -73,7 +79,7 @@ export default function App() {
   const checkSession = useCallback(async (initial = false) => {
     if (!initial && logoutPending.current) return
     const version = ++sessionVersion.current
-    if (initial) setSessionStatus('loading')
+    if (initial) { setSessionStatus('loading'); setSlow(false) }
     try {
       const result = await getMe()
       if (version !== sessionVersion.current) return
@@ -88,8 +94,13 @@ export default function App() {
         setSessionWarning('')
         setSessionStatus('ready')
         if (!initial) setNotice({ kind: 'warning', text: 'Sua sessão expirou. Entre novamente para continuar.' })
-      } else if (initial) setSessionStatus('error')
-      else setSessionWarning('Não foi possível confirmar sua sessão. Verifique a conexão.')
+      } else {
+        const reason = !navigator.onLine ? 'Sem conexão. Reconecte seu dispositivo e tente novamente.'
+          : error instanceof ApiError && error.status >= 500 ? 'O servidor está indisponível ou iniciando. Tente novamente em instantes.'
+          : 'O servidor não respondeu. Verifique a conexão e tente novamente.'
+        if (initial) { setConnectionError(reason); setSessionStatus('error') }
+        else setSessionWarning(reason)
+      }
     }
   }, [])
 
@@ -99,13 +110,19 @@ export default function App() {
   }, [checkSession])
 
   useEffect(() => {
+    if (sessionStatus !== 'loading') return
+    const timer = window.setTimeout(() => setSlow(true), 4000)
+    return () => window.clearTimeout(timer)
+  }, [sessionStatus])
+
+  useEffect(() => {
     if (sessionStatus !== 'ready') return
     if (user && (page === 'login' || page === 'cadastro')) navigate(inviteToken ? 'convite' : 'meus-treinos')
-    else if (!user && ['meus-treinos', 'exercicios', 'grupos', 'perfil', 'seguranca'].includes(page)) navigate('login')
+    else if (!user && ['meus-treinos', 'exercicios', 'grupos', 'perfil', 'seguranca', 'sobre'].includes(page)) navigate('login')
   }, [user, page, sessionStatus, navigate, inviteToken])
 
   useEffect(() => {
-    const labels: Record<Page, string> = { login: 'Entrar', cadastro: 'Criar conta', 'meus-treinos': 'Meus treinos', exercicios: 'Exercícios', grupos: 'Grupos', convite: 'Convite', perfil: 'Meu perfil', seguranca: 'Segurança', 'esqueci-senha': 'Esqueci minha senha', 'redefinir-senha': 'Redefinir senha' }
+    const labels: Record<Page, string> = { sobre: 'Sobre o Iron Book', login: 'Entrar', cadastro: 'Criar conta', 'meus-treinos': 'Meus treinos', exercicios: 'Exercícios', grupos: 'Grupos', convite: 'Convite', perfil: 'Meu perfil', seguranca: 'Segurança', 'esqueci-senha': 'Esqueci minha senha', 'redefinir-senha': 'Redefinir senha' }
     document.title = `Iron Book · ${labels[page]}`
     // Mantém o destino acessível após a navegação; o CSS distingue título de controle.
     if (user && page === 'meus-treinos') pageTitle.current?.focus()
@@ -161,44 +178,43 @@ export default function App() {
     }
   }
 
+  if (sessionStatus !== 'ready') return <main className="startup">
+    <Brand />
+    {sessionStatus === 'loading' ? <div role="status">
+      <div className="connection-line" />
+      <p>{slow ? 'O servidor pode estar iniciando. Aguarde um instante…' : 'Conectando ao Iron Book…'}</p>
+    </div> : <>
+      <p role="alert">{connectionError}</p>
+      <button type="button" className="button button--primary" onClick={() => void checkSession(true)}>Tentar novamente</button>
+    </>}
+  </main>
+
   return (
-    <div className={`app ${user ? 'app--signed-in' : ''}`}>
-      <header className="site-header">
-        <a className="brand" href={user ? '#/meus-treinos' : '#/login'}>
-          <img className="brand-mark" src={brandIcon} alt="" width={40} height={40} />
-          <span className="brand-name" role="img" aria-label="Iron Book">
-            <svg className="brand-dumbbell" viewBox="0 0 10 18" fill="currentColor" aria-hidden="true" focusable="false">
-              <rect x="4" y="2" width="2" height="14" rx="1" />
-              <rect width="10" height="3.5" rx="1" />
-              <rect y="14.5" width="10" height="3.5" rx="1" />
-            </svg>ron <span className="brand-accent">Book</span>
-          </span>
-        </a>
-        {user && <AccountMenu key={user.id} user={user} busy={loggingOut} onLogout={() => void signOut()} />}
-      </header>
+    <div className={user ? 'app app--signed-in' : 'app access' + (page === 'cadastro' ? ' access--register' : '')}>
+      <ConfirmationProvider key={user?.id}>
+        <header className="site-header">
+          <a className="brand-link" href={user ? '#/meus-treinos' : '#/login'}>
+            <Brand />
+          </a>
+          {user && <AccountMenu key={user.id} user={user} busy={loggingOut} onLogout={() => void signOut()} />}
+        </header>
 
-      {user && sessionStatus === 'ready' && <nav className="area-nav" aria-label="Área autenticada">
-        <a href="#/meus-treinos" aria-current={page === 'meus-treinos' ? 'page' : undefined}><Icon name="dumbbell" />Meus treinos</a>
-        <a href="#/exercicios" aria-current={page === 'exercicios' ? 'page' : undefined}><Icon name="layers" />Exercícios</a>
-        <a href="#/grupos" aria-current={page === 'grupos' ? 'page' : undefined}><Icon name="people" />Grupos</a>
-      </nav>}
+        {user && <nav className="area-nav" aria-label="Área autenticada">
+          <a href="#/meus-treinos" aria-current={page === 'meus-treinos' ? 'page' : undefined}><Icon name="dumbbell" />Meus treinos</a>
+          <a href="#/exercicios" aria-current={page === 'exercicios' ? 'page' : undefined}><Icon name="layers" />Exercícios</a>
+          <a href="#/grupos" aria-current={page === 'grupos' ? 'page' : undefined}><Icon name="people" />Grupos</a>
+        </nav>}
 
-      <main id="main-content">
-        {sessionStatus === 'loading' && <section className="status-card" role="status"><h1>Um instante…</h1><p>Preparando seu espaço.</p></section>}
-        {sessionStatus === 'error' && <section className="status-card">
-          <h1>Não foi possível conectar</h1><p className="notice notice--error" role="alert">Não conseguimos verificar sua sessão. Confira a conexão e tente novamente.</p>
-          <button type="button" className="button button--primary" onClick={() => void checkSession(true)}>Tentar novamente</button>
-        </section>}
-
-        {sessionStatus === 'ready' && <>
+        <main id="main-content">
           {notice && <div className={`notice notice--${notice.kind}`} role="status">{notice.text}</div>}
           {(page === 'esqueci-senha' || page === 'redefinir-senha') && <PasswordRecovery uid={page === 'redefinir-senha' ? recovery[0] : undefined} token={page === 'redefinir-senha' ? recovery[1] : undefined} loginHref={inviteToken ? inviteHref(inviteToken, 'login') : undefined} onReset={text => {
             sessionVersion.current += 1; setUser(null); setNotice({ kind: 'success', text }); navigate('login')
           }} />}
           {user ? <Fragment key={user.id}>
-            {sessionWarning && <p className="notice notice--warning" role="status">{sessionWarning}</p>}
+            {sessionWarning && <div className="notice notice--warning" role="status">{sessionWarning}{' '}<button type="button" className="text-button" onClick={() => void checkSession()}>Tentar novamente</button></div>}
             {logoutError && <p className="notice notice--error" role="alert">{logoutError}</p>}
             {page === 'exercicios' && <ExerciseCatalog onSessionExpired={expireSession} />}
+            {page === 'sobre' && <About />}
             {page === 'perfil' && <Profile user={user} onSessionExpired={expireSession} onSaved={updatedUser => { sessionVersion.current += 1; setUser(current => current?.id === updatedUser.id ? updatedUser : current) }} />}
             {page === 'seguranca' && <Security onSessionExpired={expireSession} />}
             {page === 'grupos' && <Groups onSessionExpired={expireSession} initialId={joinedGroup} onInvite={token => {
@@ -224,10 +240,10 @@ export default function App() {
               setNotice({ kind: 'success', text: 'Conta criada com sucesso. Entre com seu e-mail e senha.' })
               navigate('login')
             }} /></>}
-        </>}
-      </main>
+        </main>
 
-      <footer>Iron Book <span aria-hidden="true">·</span> Sua evolução, um treino de cada vez.</footer>
+        <footer>Iron Book{user && <> <span aria-hidden="true">·</span> Sua evolução, um treino de cada vez.</>}</footer>
+      </ConfirmationProvider>
     </div>
   )
 }

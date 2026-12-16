@@ -1,3 +1,4 @@
+import { useConfirm } from './Confirmation'
 import Icon from './Icon'
 import { DemonstrationButton } from './Demonstrations'
 import { useLastPerformances } from './LastPerformance'
@@ -55,6 +56,7 @@ export default function SessionRunner({ accountId, session, disabled, onBack, on
   const [failedAction, setFailedAction] = useState<'completed' | 'cancelled' | null>(null)
   const [conflict, setConflict] = useState(initial.conflict)
   const pending = useRef<Promise<boolean> | null>(null)
+  const feedback = useRef<HTMLDivElement>(null)
   const endPending = useRef(false)
   const mounted = useRef(true)
   const signature = signatureOf(payload(drafts))
@@ -127,12 +129,21 @@ export default function SessionRunner({ accountId, session, disabled, onBack, on
     return () => window.clearTimeout(timer)
   })
 
-  async function end(action: 'completed' | 'cancelled') {
+  const confirm = useConfirm()
+  function end(action: 'completed' | 'cancelled') {
     if (endPending.current || disabled || conflict) return
-    const prompt = action === 'completed'
-      ? 'Finalizar este treino? Somente as séries marcadas como concluídas contarão como realizadas.'
-      : 'Cancelar este treino? Ele será preservado como cancelado e não contará no histórico de concluídos. Alterações ainda não salvas serão descartadas.'
-    if (!window.confirm(prompt)) return
+    const run = () => finish(action)
+    confirm(action === 'completed' ? {
+      title: 'Finalizar treino?', cancel: 'Continuar treinando', accept: 'Finalizar treino',
+      description: 'Somente as séries marcadas como concluídas contarão no histórico. A ficha planejada continuará igual.', run,
+    } : {
+      title: 'Cancelar treino?', cancel: 'Voltar ao treino', accept: 'Cancelar treino', destructive: true,
+      description: 'A sessão ficará como cancelada e não contará no histórico de concluídos. Alterações ainda não salvas serão descartadas. Sua ficha será mantida.', run,
+    })
+  }
+
+  async function finish(action: 'completed' | 'cancelled') {
+    if (endPending.current || disabled || conflict) return
     endPending.current = true
     setEnding(true)
     setError('')
@@ -155,12 +166,21 @@ export default function SessionRunner({ accountId, session, disabled, onBack, on
       }
     } finally {
       endPending.current = false
-      if (mounted.current) setEnding(false)
+      if (mounted.current) {
+        setEnding(false)
+        // O aviso pode estar acima das séries, fora da tela ao fechar o diálogo.
+        requestAnimationFrame(() => feedback.current?.scrollIntoView({ block: 'center' }))
+      }
     }
   }
 
-  async function reload() {
-    if (!window.confirm('Carregar os valores do servidor? Os campos locais ainda não salvos serão substituídos.')) return
+  function reload() {
+    confirm({
+      title: 'Carregar valores do servidor?', cancel: 'Manter valores locais', accept: 'Substituir valores', destructive: true,
+      description: 'As séries salvas no servidor substituirão os campos deste aparelho, inclusive alterações não salvas.', run: loadServerValues,
+    })
+  }
+  async function loadServerValues() {
     setSaving(true)
     try {
       const result = await getWorkoutSession(session.id)
@@ -195,7 +215,7 @@ export default function SessionRunner({ accountId, session, disabled, onBack, on
     <p role="status" aria-live="polite" className={`notice ${error ? 'notice--error' : dirty || saving ? 'notice--warning' : 'notice--success'}`}>
       {error ? (failedAction ? 'Não foi possível encerrar o treino. Seus campos foram preservados nesta página.' : 'Falha ao salvar. Seus campos foram preservados nesta página.') : saving ? 'Salvando progresso…' : dirty ? 'Alterações ainda não salvas.' : 'Progresso salvo.'}
     </p>
-    {error && <div role="alert"><p className="notice notice--error">{error}</p>
+    {error && <div role="alert" ref={feedback}><p className="notice notice--error">{error}</p>
       <button type="button" className="button button--secondary" disabled={saving || ending || disabled} onClick={() => {
         if (conflict) void reload()
         else if (failedAction) void end(failedAction)

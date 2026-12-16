@@ -1,3 +1,5 @@
+import { useConfirm } from './Confirmation'
+import AccessInput from './AccessInput'
 import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -36,6 +38,7 @@ export function AccountMenu({ user, busy, onLogout }: { user: User; busy: boolea
     <nav aria-label="Conta" className="account-dropdown">
       <a href="#/perfil" onClick={() => setOpen(false)}>Meu perfil</a>
       <a href="#/seguranca" onClick={() => setOpen(false)}>Segurança</a>
+      <a href="#/sobre" onClick={() => setOpen(false)}>Sobre o Iron Book</a>
       <button type="button" disabled={busy} onClick={() => { setOpen(false); onLogout() }}>{busy ? 'Saindo…' : 'Sair'}</button>
     </nav>
   </details>
@@ -53,14 +56,21 @@ export function Profile({ user, onSaved, onSessionExpired }: Props) {
   const controller = useRef<AbortController | null>(null)
   useEffect(() => { mounted.current = true; title.current?.focus(); return () => { mounted.current = false; controller.current?.abort() } }, [])
 
-  async function remove() {
-    if (pending.current || !window.confirm('Remover sua foto de perfil?')) return
+  const confirm = useConfirm()
+  function remove() {
+    confirm({
+      title: 'Remover foto de perfil?', cancel: 'Manter foto', accept: 'Remover foto', destructive: true,
+      description: 'Seu perfil e os grupos passarão a mostrar suas iniciais.', run: deletePhoto,
+    })
+  }
+  async function deletePhoto() {
+    if (pending.current) return
     pending.current = true; setBusy(true); setError(''); setNotice('')
     try {
       const result = await removePhoto()
       if (mounted.current) { onSaved(result.user); setNotice('Foto removida.') }
     } catch (failure) {
-      if (mounted.current) { if (isSessionExpired(failure)) onSessionExpired(); else setError(message(failure)) }
+      if (mounted.current) { if (isSessionExpired(failure)) onSessionExpired(); else throw failure }
     } finally { pending.current = false; if (mounted.current) setBusy(false) }
   }
   async function adjust(trigger: HTMLElement) {
@@ -156,10 +166,10 @@ function PasswordScreen({ mode, uid = '', token = '', onReset, onSessionExpired,
     {checkingEmail && <p role="status">Verificando disponibilidade…</p>}
     {emailUnavailable && <p className="notice notice--warning" role="status">{emailUnavailable}</p>}
     {!checkingEmail && !emailUnavailable && <form onSubmit={save} aria-busy={busy} className="account-panel"><fieldset disabled={busy} className="form-fields"><legend className="sr-only">{mode === 'change' ? 'Alterar senha' : 'Recuperar acesso'}</legend>
-      {mode === 'request' ? <div className="field"><label htmlFor="reset-email">E-mail cadastrado</label><input id="reset-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /></div> : <>
-        {mode === 'change' && <div className="field"><label htmlFor="current-password">Senha atual</label><input id="current-password" type="password" autoComplete="current-password" required maxLength={4096} value={current} onChange={event => setCurrent(event.target.value)} /></div>}
-        <div className="field"><label htmlFor="new-password">Nova senha</label><input id="new-password" type="password" autoComplete="new-password" required maxLength={4096} value={password} onChange={event => setPassword(event.target.value)} aria-describedby="new-password-hint" /><p id="new-password-hint" className="field-hint">Use ao menos 8 caracteres; evite senhas comuns ou dados pessoais.</p></div>
-        <div className="field"><label htmlFor="confirm-password">Confirme a nova senha</label><input id="confirm-password" type="password" autoComplete="new-password" required maxLength={4096} value={confirmation} onChange={event => setConfirmation(event.target.value)} /></div>
+      {mode === 'request' ? <div className="field"><label htmlFor="reset-email">E-mail cadastrado</label><AccessInput id="reset-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /></div> : <>
+        {mode === 'change' && <div className="field"><label htmlFor="current-password">Senha atual</label><AccessInput id="current-password" type="password" autoComplete="current-password" required maxLength={4096} value={current} onChange={event => setCurrent(event.target.value)} /></div>}
+        <div className="field"><label htmlFor="new-password">Nova senha</label><AccessInput id="new-password" type="password" autoComplete="new-password" required maxLength={4096} value={password} onChange={event => setPassword(event.target.value)} aria-describedby="new-password-hint" /><p id="new-password-hint" className="field-hint">Use ao menos 8 caracteres; evite senhas comuns ou dados pessoais.</p></div>
+        <div className="field"><label htmlFor="confirm-password">Confirme a nova senha</label><AccessInput id="confirm-password" type="password" autoComplete="new-password" required maxLength={4096} value={confirmation} onChange={event => setConfirmation(event.target.value)} /></div>
       </>}
       <button className="button button--primary" type="submit">{busy ? 'Aguarde…' : mode === 'request' ? 'Solicitar link de redefinição' : mode === 'change' ? 'Alterar senha' : 'Salvar nova senha'}</button>
     </fieldset></form>}

@@ -1,3 +1,4 @@
+import { useConfirm } from './Confirmation'
 import ActionMenu from './ActionMenu'
 import Icon from './Icon'
 import { useEffect, useRef, useState } from 'react'
@@ -43,10 +44,23 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
     return () => { active = false; controller.abort() }
   }, [status, attempt, editor, detail, onSessionExpired])
 
-  async function action(workout: Workout, kind: Action) {
+  const confirm = useConfirm()
+  function action(workout: Workout, kind: Action) {
     if (pending.current || disabled) return
-    if (kind === 'status' && workout.is_active && !window.confirm('Arquivar “' + workout.name + '”? A ficha e os itens serão preservados e poderão ser reativados.')) return
-    if (kind === 'delete' && !window.confirm('Excluir definitivamente a ficha “' + workout.name + '”? Seus itens planejados serão excluídos e os dias vinculados na rotina passam a ser Descanso. Sessões realizadas, séries, progresso e compartilhamentos serão preservados. Esta ação não pode ser desfeita.')) return
+    const run = () => execute(workout, kind)
+    if (kind === 'status' && workout.is_active) return confirm({
+      title: 'Arquivar ficha?', cancel: 'Manter ativa', accept: 'Arquivar ficha',
+      description: '“' + workout.name + '” ficará em Arquivadas. Os exercícios e o histórico serão mantidos. Reative a ficha para voltar a usá-la.', run,
+    })
+    if (kind === 'delete') return confirm({
+      title: 'Excluir ficha?', cancel: 'Manter ficha', accept: 'Excluir ficha', destructive: true,
+      description: '“' + workout.name + '” e seus itens serão excluídos em definitivo. Os dias vinculados passam a ser descanso. Sessões, progresso e compartilhamentos serão preservados.', run,
+    })
+    return run()
+  }
+
+  async function execute(workout: Workout, kind: Action) {
+    if (pending.current || disabled) return
     pending.current = true; setBusyId(workout.id); setError(''); setSuccess(''); setDeleteBlocked(false)
     lastAction.current = { workout, kind }
     try {
@@ -70,6 +84,8 @@ export default function Workouts({ disabled, onSessionExpired, onStart, startDis
       if (!mounted.current) return
       if (isSessionExpired(failure)) onSessionExpired()
       else {
+        if ((kind === 'delete' || (kind === 'status' && workout.is_active)) &&
+            !(failure instanceof ApiError && failure.code === 'workout_in_progress')) throw failure
         setError(failure instanceof ApiError ? failure.message : 'Não foi possível concluir. Tente novamente.')
         setDeleteBlocked(failure instanceof ApiError && failure.code === 'workout_in_progress')
       }

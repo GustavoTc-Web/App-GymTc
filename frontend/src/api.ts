@@ -76,7 +76,7 @@ export function getMe() {
   return request<UserResponse>('auth/me/')
 }
 
-async function writeAuth<T>(method: 'POST' | 'PATCH', path: string, data: Record<string, string>) {
+async function writeAuth<T>(method: 'POST' | 'PATCH', path: string, data: Record<string, string | boolean>) {
   return write<T>(method, `auth/${path}/`, data)
 }
 
@@ -90,7 +90,7 @@ async function write<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: strin
   })
 }
 
-export function postAuth<T>(path: 'register' | 'login' | 'logout', data: Record<string, string> = {}) {
+export function postAuth<T>(path: 'register' | 'login' | 'logout', data: Record<string, string | boolean> = {}) {
   return writeAuth<T>('POST', path, data)
 }
 

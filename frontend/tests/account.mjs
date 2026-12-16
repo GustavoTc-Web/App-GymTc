@@ -18,6 +18,8 @@ globalThis.fetch = async (url, options) => {
 }
 const secret = 'token-de-teste-que-nao-deve-ir-na-url'
 try {
+  await api.postAuth('login', { email: 'conta@example.test', password: 'teste', remember_me: true })
+  assert.equal(JSON.parse(calls.at(-1).options.body).remember_me, true)
   await api.uploadPhoto(new File(['image'], 'foto.png', { type: 'image/png' }), { x: 20, y: 40, size: 100 })
   await api.removePhoto()
   await api.changePassword('atual', 'nova', 'nova')
@@ -62,6 +64,7 @@ const { AccountMenu, Profile, Security, PasswordRecovery } = await import(await 
 const user = { id: 1, first_name: 'Ágata Silva', email: 'pessoa@example.test', photo_url: null }
 const menu = renderToStaticMarkup(createElement(AccountMenu, { user, busy: false, onLogout() {} }))
 assert(menu.includes('ÁS') && menu.includes('Meu perfil') && menu.includes('Segurança') && menu.includes('Sair'))
+assert(menu.includes('Sobre o Iron Book') && menu.includes('#/sobre'))
 assert(!menu.includes(user.email))
 const profile = renderToStaticMarkup(createElement(Profile, { user, onSaved() {}, onSessionExpired() {} }))
 assert(profile.includes(user.email) && profile.includes('Editar nome') && profile.includes('type="file"'))
