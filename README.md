@@ -1,4 +1,4 @@
-# GymTC
+# IronBook
 
 Aplicação de academia em desenvolvimento, com interface pensada para celular. Já foram implementados cadastro, login por e-mail, edição de nome, logout, catálogo de exercícios, fichas pessoais e registro dos treinos realizados. A autenticação usa sessões do Django com cookies HttpOnly e proteção CSRF. O catálogo consulta os exercícios reais mantidos pelo Admin. Em **Meus treinos**, cada pessoa gerencia suas fichas, inicia uma sessão, registra séries, retoma o progresso salvo e consulta seu histórico de concluídos.
 
